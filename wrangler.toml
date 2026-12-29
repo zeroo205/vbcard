@@ -6,3 +6,5 @@ pages_build_output_dir = "dist"
 binding = "DB"
 database_name = "vbcard-db"
 database_id = "92f93c30-3b5f-4fc1-ad1b-b90efc5903c8"
+[assets]
+directory = "./dist"
