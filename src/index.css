@@ -1,0 +1,71 @@
+@import "tailwindcss";
+
+@keyframes ssrSweep {
+  0% {
+    transform: translateX(-140%) rotate(25deg);
+  }
+  100% {
+    transform: translateX(240%) rotate(25deg);
+  }
+}
+
+@keyframes ssrBorderGlow {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes cardReveal {
+  0% {
+    opacity: 0;
+    transform: perspective(900px) rotateY(90deg) scale(0.85);
+  }
+  60% {
+    opacity: 1;
+    transform: perspective(900px) rotateY(-8deg) scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(900px) rotateY(0deg) scale(1);
+  }
+}
+
+.ssr-border-animated {
+  background: linear-gradient(
+    120deg,
+    #f59e0b,
+    #fef08a,
+    #f472b6,
+    #38bdf8,
+    #fbbf24,
+    #f59e0b
+  );
+  background-size: 250% 250%;
+  animation: ssrBorderGlow 4s ease infinite;
+}
+
+.ssr-holo-sweep::after {
+  content: "";
+  position: absolute;
+  inset: -40%;
+  width: 55%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.08) 25%,
+    rgba(255, 244, 180, 0.45) 45%,
+    rgba(167, 243, 208, 0.38) 55%,
+    rgba(244, 114, 182, 0.35) 65%,
+    transparent 100%
+  );
+  pointer-events: none;
+  animation: ssrSweep 3.2s ease-in-out infinite;
+}
+
+.card-reveal-anim {
+  animation: cardReveal 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
