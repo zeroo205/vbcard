@@ -71,10 +71,11 @@ function StarburstSvg({ className = "", color = "#fef08a", coreColor = "#ffffff"
 }
 
 const SSR_BURST_STARS = [
-  { pos: "-right-7 top-6", size: "h-14 w-14", color: "#67e8f9", core: "#ffffff", delay: "0.42s", dur: "1.05s" },
-  { pos: "-left-6 bottom-16", size: "h-11 w-11", color: "#fde047", core: "#fffbeb", delay: "0.58s", dur: "0.95s" },
-  { pos: "right-4 -top-6", size: "h-8 w-8", color: "#f9a8d4", core: "#ffffff", delay: "0.50s", dur: "0.85s" },
+  { pos: "-right-7 top-6", size: "h-14 w-14", color: "#67e8f9", core: "#ffffff", delay: "0.34s", dur: "1.05s" },
+  { pos: "-left-6 bottom-16", size: "h-11 w-11", color: "#fde047", core: "#fffbeb", delay: "0.48s", dur: "0.95s" },
+  { pos: "right-4 -top-6", size: "h-8 w-8", color: "#f9a8d4", core: "#ffffff", delay: "0.40s", dur: "0.85s" },
 ];
+
 
 const REVEAL_SPARKLES = [
   { style: { top: "-12px", left: "14%" }, size: "h-4 w-4", dur: "2.2s", delay: "0.2s" },
@@ -104,9 +105,17 @@ function getMetallicEdgeGradient(rarity) {
 
 function FlipRevealCard({ card, isNew = false, onCardClick, onFlip }) {
   const [flipped, setFlipped] = useState(false);
+  const [settled, setSettled] = useState(false);
   const [isLandscape, setIsLandscape] = useState(false);
   const isSSR = card.rarity === "SSR";
   const isSR = card.rarity === "SR";
+
+  useEffect(() => {
+    if (!flipped || settled) return;
+    const ms = isSSR ? 920 : isSR ? 700 : 540;
+    const timer = setTimeout(() => setSettled(true), ms);
+    return () => clearTimeout(timer);
+  }, [flipped, settled, isSSR, isSR]);
 
   function handleTap() {
     if (!flipped) {
@@ -120,14 +129,16 @@ function FlipRevealCard({ card, isNew = false, onCardClick, onFlip }) {
   const showLandscapeSize = flipped && isLandscape;
   const edgeGradient = getMetallicEdgeGradient(card.rarity);
   const flipClass = flipped
-    ? isSSR
-      ? "flip-swing-ssr"
-      : isSR
-        ? "flip-swing-sr"
-        : "flip-swing-r"
+    ? settled
+      ? "rotate-y-180"
+      : isSSR
+        ? "flip-swing-ssr"
+        : isSR
+          ? "flip-swing-sr"
+          : "flip-swing-r"
     : "";
-  const popDelay = isSSR ? "0.88s" : isSR ? "0.60s" : "0.40s";
-  const stampBase = isSSR ? 0.98 : isSR ? 0.68 : 0.48;
+  const popDelay = isSSR ? "0.72s" : isSR ? "0.52s" : "0.36s";
+  const stampBase = isSSR ? 0.78 : isSR ? 0.58 : 0.42;
 
   return (
     <div className="relative flex flex-col items-center">
@@ -144,7 +155,7 @@ function FlipRevealCard({ card, isNew = false, onCardClick, onFlip }) {
       ) : null}
 
       <div
-        className={`perspective-1200 relative transition-[width] duration-500 ${
+        className={`perspective-1200 relative ${
           showLandscapeSize ? "w-72 sm:w-80" : "w-56 sm:w-64"
         }`}
       >
@@ -210,7 +221,14 @@ function FlipRevealCard({ card, isNew = false, onCardClick, onFlip }) {
         ) : null}
 
         {/* 3D 翻轉主體＋左右金屬厚度側邊條 */}
-        <div className={`preserve-3d relative w-full ${flipClass}`}>
+        <div
+          onAnimationEnd={(e) => {
+            if (flipped && e.target === e.currentTarget) {
+              setSettled(true);
+            }
+          }}
+          className={`preserve-3d relative w-full ${flipClass}`}
+        >
           {/* 右側金屬厚度邊 */}
           <div
             aria-hidden="true"
@@ -256,8 +274,8 @@ function FlipRevealCard({ card, isNew = false, onCardClick, onFlip }) {
               showLandscapeSize ? "relative" : "absolute inset-0"
             }`}
           >
-            <div className={flipped ? "card-idle-tilt-wrap" : ""}>
-              <div className={flipped ? "card-idle-tilt" : ""}>
+            <div className={settled ? "card-idle-tilt-wrap" : ""}>
+              <div className={settled ? "card-idle-tilt" : ""}>
                 <CardFrame
                   card={card}
                   variant="full"

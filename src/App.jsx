@@ -53,14 +53,28 @@ function StageBackdrop({ revealRarity = null }) {
         }}
       />
 
-      <div className="stage-glow-float absolute -left-24 -top-24 h-80 w-80 rounded-full bg-fuchsia-500/20 blur-[95px]" />
       <div
-        className="stage-glow-float absolute -right-24 top-1/4 h-96 w-96 rounded-full bg-indigo-500/20 blur-[110px]"
-        style={{ animationDelay: "2.5s" }}
+        className="stage-glow-float absolute -left-24 -top-24 h-80 w-80 rounded-full"
+        style={{
+          background:
+            "radial-gradient(circle, rgba(217,70,239,0.22) 0%, transparent 70%)",
+        }}
       />
       <div
-        className="stage-glow-float absolute bottom-[-120px] left-1/3 h-80 w-80 rounded-full bg-amber-400/15 blur-[100px]"
-        style={{ animationDelay: "4.2s" }}
+        className="stage-glow-float absolute -right-24 top-1/4 h-96 w-96 rounded-full"
+        style={{
+          animationDelay: "2.5s",
+          background:
+            "radial-gradient(circle, rgba(99,102,241,0.22) 0%, transparent 70%)",
+        }}
+      />
+      <div
+        className="stage-glow-float absolute bottom-[-120px] left-1/3 h-80 w-80 rounded-full"
+        style={{
+          animationDelay: "4.2s",
+          background:
+            "radial-gradient(circle, rgba(251,191,36,0.16) 0%, transparent 70%)",
+        }}
       />
 
       {STAR_PARTICLES.map((star, idx) => (

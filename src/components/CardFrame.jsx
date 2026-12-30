@@ -1,10 +1,24 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Lock } from "lucide-react";
 import {
   getCardImageSources,
   getCardLevelLabel,
   RARITY_FRAME_CONFIG,
 } from "../config/cardAssets.js";
+
+const RESET_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
+const IDLE_SHEEN_TRANSFORM = "translate3d(-5.45%, -9.09%, 0)";
+const IDLE_SHEEN_STYLE = {
+  top: "-60%",
+  left: "-60%",
+  width: "220%",
+  height: "220%",
+  zIndex: 2,
+  opacity: 0,
+  transform: IDLE_SHEEN_TRANSFORM,
+  background:
+    "radial-gradient(circle at 50% 50%, rgba(255,255,255,0.38) 0%, rgba(255,242,208,0.2) 16%, rgba(246,216,238,0.12) 28%, rgba(202,232,255,0.12) 40%, transparent 56%), linear-gradient(124deg, transparent 38%, rgba(255,244,214,0.1) 45%, rgba(255,255,255,0.22) 50%, rgba(212,238,255,0.12) 55%, transparent 62%)",
+};
 
 export default function CardFrame({
   card,
@@ -29,13 +43,14 @@ export default function CardFrame({
   const [imgError, setImgError] = useState(false);
   const [overlayError, setOverlayError] = useState(false);
   const [naturalRatio, setNaturalRatio] = useState(null);
-  const [tilt, setTilt] = useState({
-    rx: 0,
-    ry: 0,
-    fx: 38,
-    fy: 30,
-    active: false,
-  });
+
+  const rootRef = useRef(null);
+  const sheenRef = useRef(null);
+  const ambientRef = useRef(null);
+  const rafRef = useRef(0);
+  const clearTimerRef = useRef(0);
+  const activeRef = useRef(false);
+  const pointerRef = useRef({ x: 0, y: 0, isTouch: false });
 
   useEffect(() => {
     setImgSrc(primary);
@@ -49,24 +64,142 @@ export default function CardFrame({
   const enableTilt = !locked && !compact;
   const showSSRFoil = isSSR && !locked && !compact;
 
-  function handlePointerMove(e) {
-    if (!enableTilt || e.pointerType === "touch") return;
-    const rect = e.currentTarget.getBoundingClientRect();
+  const resetTilt = useCallback((instant = false) => {
+    if (rafRef.current) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = 0;
+    }
+    if (clearTimerRef.current) {
+      clearTimeout(clearTimerRef.current);
+      clearTimerRef.current = 0;
+    }
+
+    const root = rootRef.current;
+    const sheen = sheenRef.current;
+    const ambient = ambientRef.current;
+
+    if (!activeRef.current && !instant) return;
+    activeRef.current = false;
+
+    if (root) {
+      if (instant) {
+        root.style.transition = "";
+        root.style.transform = "";
+        root.style.willChange = "";
+      } else {
+        root.style.transition = `transform 420ms ${RESET_EASE}`;
+        root.style.transform = "perspective(1400px) rotateX(0deg) rotateY(0deg)";
+        clearTimerRef.current = window.setTimeout(() => {
+          if (rootRef.current && !activeRef.current) {
+            rootRef.current.style.transform = "";
+            rootRef.current.style.willChange = "";
+          }
+          if (sheenRef.current && !activeRef.current) {
+            sheenRef.current.style.willChange = "";
+          }
+          clearTimerRef.current = 0;
+        }, 440);
+      }
+    }
+
+    if (sheen) {
+      sheen.style.transition = instant
+        ? ""
+        : `transform 420ms ${RESET_EASE}, opacity 320ms ease`;
+      sheen.style.transform = IDLE_SHEEN_TRANSFORM;
+      sheen.style.opacity = "0";
+      if (instant) {
+        sheen.style.willChange = "";
+      }
+    }
+
+    if (ambient) {
+      ambient.style.opacity = "1";
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!enableTilt) {
+      resetTilt(true);
+    }
+  }, [enableTilt, resetTilt]);
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      if (clearTimerRef.current) clearTimeout(clearTimerRef.current);
+    };
+  }, []);
+
+  function applyPointerFrame() {
+    rafRef.current = 0;
+    const root = rootRef.current;
+    if (!root || !enableTilt) return;
+    const rect = root.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
-    const px = (e.clientX - rect.left) / rect.width;
-    const py = (e.clientY - rect.top) / rect.height;
-    setTilt({
-      rx: Number((-(py - 0.5) * 7.5).toFixed(2)),
-      ry: Number(((px - 0.5) * 7.5).toFixed(2)),
-      fx: Number((px * 100).toFixed(1)),
-      fy: Number((py * 100).toFixed(1)),
-      active: true,
-    });
+
+    const { x, y, isTouch } = pointerRef.current;
+    const px = Math.min(1, Math.max(0, (x - rect.left) / rect.width));
+    const py = Math.min(1, Math.max(0, (y - rect.top) / rect.height));
+    const rx = (-(py - 0.5) * 7.5).toFixed(2);
+    const ry = ((px - 0.5) * 7.5).toFixed(2);
+
+    root.style.willChange = "transform";
+    root.style.transition = isTouch
+      ? "transform 45ms linear"
+      : "transform 110ms ease-out";
+    root.style.transform = `perspective(1400px) rotateX(${rx}deg) rotateY(${ry}deg)`;
+
+    if (showSSRFoil) {
+      const sheen = sheenRef.current;
+      if (sheen) {
+        const tx = (((px - 0.5) / 2.2) * 100).toFixed(2);
+        const ty = (((py - 0.5) / 2.2) * 100).toFixed(2);
+        sheen.style.willChange = "transform, opacity";
+        sheen.style.transition = isTouch
+          ? "transform 40ms linear, opacity 160ms ease"
+          : "transform 90ms ease-out, opacity 220ms ease";
+        sheen.style.transform = `translate3d(${tx}%, ${ty}%, 0)`;
+        sheen.style.opacity = isTouch ? "0.92" : "0.88";
+      }
+      const ambient = ambientRef.current;
+      if (ambient) {
+        ambient.style.opacity = "0";
+      }
+    }
   }
 
-  function handlePointerLeave() {
+  function queuePointer(e) {
     if (!enableTilt) return;
-    setTilt({ rx: 0, ry: 0, fx: 38, fy: 30, active: false });
+    if (clearTimerRef.current) {
+      clearTimeout(clearTimerRef.current);
+      clearTimerRef.current = 0;
+    }
+    activeRef.current = true;
+    pointerRef.current = {
+      x: e.clientX,
+      y: e.clientY,
+      isTouch: e.pointerType === "touch",
+    };
+    if (!rafRef.current) {
+      rafRef.current = window.requestAnimationFrame(applyPointerFrame);
+    }
+  }
+
+  function handlePointerDown(e) {
+    if (!enableTilt) return;
+    queuePointer(e);
+  }
+
+  function handlePointerMove(e) {
+    if (!enableTilt) return;
+    if (e.pointerType === "touch" && !activeRef.current) return;
+    queuePointer(e);
+  }
+
+  function handlePointerEnd() {
+    if (!enableTilt) return;
+    resetTilt(false);
   }
 
   function handleImageError() {
@@ -79,9 +212,13 @@ export default function CardFrame({
 
   return (
     <div
+      ref={rootRef}
       onClick={onClick}
+      onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
-      onPointerLeave={handlePointerLeave}
+      onPointerUp={handlePointerEnd}
+      onPointerCancel={handlePointerEnd}
+      onPointerLeave={handlePointerEnd}
       role={onClick ? "button" : undefined}
       tabIndex={onClick ? 0 : undefined}
       onKeyDown={
@@ -91,19 +228,6 @@ export default function CardFrame({
                 e.preventDefault();
                 onClick();
               }
-            }
-          : undefined
-      }
-      style={
-        enableTilt
-          ? {
-              transform: `perspective(1400px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
-              transition: tilt.active
-                ? "transform 110ms ease-out"
-                : "transform 420ms cubic-bezier(0.22, 1, 0.36, 1)",
-              "--foil-x": `${tilt.fx}%`,
-              "--foil-y": `${tilt.fy}%`,
-              "--foil-op": tilt.active ? 0.85 : 0.42,
             }
           : undefined
       }
@@ -129,6 +253,7 @@ export default function CardFrame({
           <img
             src={imgSrc}
             alt={card.name}
+            draggable={false}
             onLoad={(e) => {
               const { naturalWidth, naturalHeight } = e.currentTarget;
               if (naturalWidth > 0 && naturalHeight > 0) {
@@ -148,7 +273,7 @@ export default function CardFrame({
                 ? "scale-110 blur-md grayscale brightness-[0.26] contrast-125"
                 : ""
             }`}
-            loading="lazy"
+            loading={variant === "full" ? "eager" : "lazy"}
           />
         ) : (
           <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-b from-slate-800/95 to-slate-950 p-2 text-center text-[10px] text-slate-400">
@@ -156,17 +281,20 @@ export default function CardFrame({
           </div>
         )}
 
-        {/* SSR 自然珍珠光感反光層（無彩虹粗條，跟傾角微移，SR 不加亮面） */}
+        {/* SSR 自然珍珠光感反光層（純 GPU transform 追蹤滑鼠／觸控，SR 不加亮面） */}
         {showSSRFoil ? (
           <>
             <div className="ssr-prism-grain pointer-events-none absolute inset-0" />
-            <div className="ssr-pearl-sheen pointer-events-none absolute inset-0" />
             <div
-              className={`pointer-events-none absolute inset-0 transition-opacity duration-300 ${
-                tilt.active ? "opacity-0" : "opacity-100"
-              }`}
+              ref={sheenRef}
+              className="pointer-events-none absolute"
+              style={IDLE_SHEEN_STYLE}
+            />
+            <div
+              ref={ambientRef}
+              className="pointer-events-none absolute inset-0 z-[2] opacity-100 transition-opacity duration-300"
             >
-              <div className="ssr-pearl-ambient absolute inset-0" />
+              <div className="ssr-pearl-ambient absolute" />
             </div>
             {playRevealFlash ? (
               <div className="ssr-reveal-flash pointer-events-none absolute inset-0" />
