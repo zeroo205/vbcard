@@ -1,8 +1,14 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { getCardLevelLabel } from "../config/cardAssets.js";
 import CardFrame from "./CardFrame.jsx";
 
 export default function CardLightbox({ card, count = 0, onClose }) {
+  const [isLandscape, setIsLandscape] = useState(false);
+
+  useEffect(() => {
+    setIsLandscape(false);
+  }, [card]);
+
   useEffect(() => {
     if (!card) return;
     function onKeyDown(e) {
@@ -19,15 +25,20 @@ export default function CardLightbox({ card, count = 0, onClose }) {
       onClick={onClose}
       className="fixed inset-0 z-50 flex cursor-pointer items-center justify-center bg-black/80 p-4 backdrop-blur-md"
     >
-      <div className="relative flex w-full max-w-sm flex-col items-center rounded-2xl border border-white/15 bg-[#120d26]/95 p-5 shadow-[0_24px_60px_rgba(0,0,0,0.75)]">
-        {/* 高清大圖：再點擊一次卡面即可關閉並返回集卡本 */}
-        <div className="w-64 sm:w-72">
+      <div
+        className={`relative flex w-full flex-col items-center rounded-2xl border border-white/15 bg-[#120d26]/95 p-4 shadow-[0_24px_60px_rgba(0,0,0,0.75)] transition-all sm:p-5 ${
+          isLandscape ? "max-w-lg" : "max-w-sm"
+        }`}
+      >
+        {/* 高清大圖：自動貼合橫圖或直圖原比例，再點擊一次卡面即可關閉並返回集卡本 */}
+        <div className={isLandscape ? "w-full" : "w-64 sm:w-72"}>
           <CardFrame
             card={card}
             count={count}
             locked={count === 0}
             variant="full"
-            fitMode="contain"
+            adaptiveAspect
+            onOrientationChange={setIsLandscape}
             onClick={onClose}
           />
         </div>

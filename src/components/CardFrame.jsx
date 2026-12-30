@@ -13,6 +13,8 @@ export default function CardFrame({
   compact = false,
   variant = "thumb",
   fitMode = "cover",
+  adaptiveAspect = false,
+  onOrientationChange,
   onClick,
   className = "",
 }) {
@@ -25,10 +27,12 @@ export default function CardFrame({
   const [imgSrc, setImgSrc] = useState(primary);
   const [imgError, setImgError] = useState(false);
   const [overlayError, setOverlayError] = useState(false);
+  const [naturalRatio, setNaturalRatio] = useState(null);
 
   useEffect(() => {
     setImgSrc(primary);
     setImgError(false);
+    setNaturalRatio(null);
   }, [primary]);
 
   const frameCfg = RARITY_FRAME_CONFIG[card.rarity] || RARITY_FRAME_CONFIG.R;
@@ -65,7 +69,14 @@ export default function CardFrame({
       } ${frameCfg.frameClass} ${className}`}
     >
       <div
-        className={`relative aspect-[3/4] w-full overflow-hidden bg-slate-950 ${
+        style={
+          adaptiveAspect && naturalRatio
+            ? { aspectRatio: String(naturalRatio) }
+            : undefined
+        }
+        className={`relative w-full overflow-hidden bg-slate-950 ${
+          adaptiveAspect && naturalRatio ? "" : "aspect-[3/4]"
+        } ${
           compact ? "rounded-[4px]" : "rounded-[5px]"
         } ${isSSR && !locked ? "ssr-holo-sweep" : ""} ring-1 ring-inset ring-white/30`}
       >
@@ -73,9 +84,20 @@ export default function CardFrame({
           <img
             src={imgSrc}
             alt={card.name}
+            onLoad={(e) => {
+              const { naturalWidth, naturalHeight } = e.currentTarget;
+              if (naturalWidth > 0 && naturalHeight > 0) {
+                setNaturalRatio(naturalWidth / naturalHeight);
+                if (onOrientationChange) {
+                  onOrientationChange(naturalWidth > naturalHeight);
+                }
+              }
+            }}
             onError={handleImageError}
             className={`h-full w-full transition-transform duration-500 ${
-              fitMode === "contain" ? "object-contain bg-slate-950" : "object-cover"
+              fitMode === "contain" && !adaptiveAspect
+                ? "object-contain bg-slate-950"
+                : "object-cover"
             } ${
               locked
                 ? "scale-110 blur-md grayscale brightness-[0.26] contrast-125"

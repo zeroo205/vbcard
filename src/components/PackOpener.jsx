@@ -50,6 +50,7 @@ function CardBackFace({ onClick }) {
 
 function FlipRevealCard({ card, onCardClick }) {
   const [flipped, setFlipped] = useState(false);
+  const [isLandscape, setIsLandscape] = useState(false);
   const isSSR = card.rarity === "SSR";
 
   function handleTap() {
@@ -59,6 +60,8 @@ function FlipRevealCard({ card, onCardClick }) {
       onCardClick(card);
     }
   }
+
+  const showLandscapeSize = flipped && isLandscape;
 
   return (
     <div className="relative flex flex-col items-center">
@@ -73,23 +76,36 @@ function FlipRevealCard({ card, onCardClick }) {
         />
       ) : null}
 
-      <div className="perspective-1200 w-56 sm:w-64">
+      <div
+        className={`perspective-1200 transition-all duration-500 ${
+          showLandscapeSize ? "w-72 sm:w-80" : "w-56 sm:w-64"
+        }`}
+      >
         <div
           className={`preserve-3d relative w-full ${
             isSSR ? "flip-transition-ssr" : "flip-transition-normal"
           } ${flipped ? "rotate-y-180" : ""}`}
         >
           {/* 卡背 */}
-          <div className="backface-hidden w-full">
+          <div
+            className={`backface-hidden w-full ${
+              showLandscapeSize ? "pointer-events-none absolute inset-0" : ""
+            }`}
+          >
             <CardBackFace onClick={handleTap} />
           </div>
 
-          {/* 卡面 */}
-          <div className="backface-hidden rotate-y-180 absolute inset-0 w-full">
+          {/* 卡面（翻開後若是橫圖會自動貼合橫向比例，消除上下黑邊） */}
+          <div
+            className={`backface-hidden rotate-y-180 w-full ${
+              showLandscapeSize ? "relative" : "absolute inset-0"
+            }`}
+          >
             <CardFrame
               card={card}
               variant="full"
-              fitMode="contain"
+              adaptiveAspect
+              onOrientationChange={setIsLandscape}
               onClick={handleTap}
               className="w-full"
             />
