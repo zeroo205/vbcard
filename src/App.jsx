@@ -2,14 +2,15 @@ import React, { useEffect, useState } from "react";
 import {
   BookOpen,
   CheckCircle2,
-  ExternalLink,
+  Link2,
   LogOut,
   Sparkles,
-  Star,
   UserCheck,
 } from "lucide-react";
 import { GACHA_CONFIG } from "./config/gachaConfig.js";
 import CardFrame from "./components/CardFrame.jsx";
+import PackOpener from "./components/PackOpener.jsx";
+import CardLightbox from "./components/CardLightbox.jsx";
 
 const STORAGE_KEY = "vbcard_auth";
 
@@ -27,7 +28,6 @@ const STAR_PARTICLES = [
 function StageBackdrop() {
   return (
     <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-gradient-to-b from-[#090717] via-[#150e2e] to-[#0b1126]">
-      {/* Stage spotlight glows */}
       <div className="stage-glow-float absolute -left-24 -top-24 h-80 w-80 rounded-full bg-fuchsia-500/20 blur-[95px]" />
       <div
         className="stage-glow-float absolute -right-24 top-1/4 h-96 w-96 rounded-full bg-indigo-500/20 blur-[110px]"
@@ -38,7 +38,6 @@ function StageBackdrop() {
         style={{ animationDelay: "4.2s" }}
       />
 
-      {/* Twinkling starlight particles */}
       {STAR_PARTICLES.map((star, idx) => (
         <span
           key={idx}
@@ -59,18 +58,20 @@ export default function App() {
   const [weiboIdInput, setWeiboIdInput] = useState("");
   const [pinInput, setPinInput] = useState("");
   const [auth, setAuth] = useState(null); // { weibo_id, pin_code }
-  const [userState, setUserState] = useState(null); // { weibo_id, checkedInToday, last_checkin_date }
-  const [cardsMap, setCardsMap] = useState({}); // { card_id: count }
+  const [userState, setUserState] = useState(null);
+  const [cardsMap, setCardsMap] = useState({});
 
   const [tab, setTab] = useState("draw"); // "draw" | "album"
   const [confirmedCheckin, setConfirmedCheckin] = useState(false);
-  const [drawnCard, setDrawnCard] = useState(null);
-  const [isOpeningPack, setIsOpeningPack] = useState(false);
-  const [revealKey, setRevealKey] = useState(0);
+  const [packResult, setPackResult] = useState(null); // { packSize, drawnCards, key }
+  const [lightboxCard, setLightboxCard] = useState(null);
+  const [devPackSize, setDevPackSize] = useState("random"); // "random" | 1 | 2 | 3
 
   const [loading, setLoading] = useState(false);
   const [initializing, setInitializing] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
+
+  const isDevTester = Boolean(userState?.isDev);
 
   async function performAuth(weibo_id, pin_code) {
     const res = await fetch("/api/auth", {
@@ -98,7 +99,7 @@ export default function App() {
           .then((data) => {
             setAuth({ weibo_id: parsed.weibo_id, pin_code: parsed.pin_code });
             setUserState(data.user);
-            setCardsMap(data.cards || {});
+            setCardsMap(data.user?.isDev ? {} : data.cards || {});
           })
           .catch(() => {
             localStorage.removeItem(STORAGE_KEY);
@@ -113,19 +114,17 @@ export default function App() {
     }
   }, []);
 
-  async function handleLogin(e) {
-    e.preventDefault();
+  async function loginWithCredentials(weibo_id, pin_code) {
     setErrorMsg("");
     setLoading(true);
     try {
-      const weibo_id = weiboIdInput.trim();
-      const pin_code = pinInput.trim();
       const data = await performAuth(weibo_id, pin_code);
       const credentials = { weibo_id, pin_code };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(credentials));
       setAuth(credentials);
       setUserState(data.user);
-      setCardsMap(data.cards || {});
+      // Dev 測試每次登入都由空白集卡本開始，方便睇未抽到卡嘅鎖定效果
+      setCardsMap(data.user?.isDev ? {} : data.cards || {});
     } catch (err) {
       setErrorMsg(err.message);
     } finally {
@@ -133,33 +132,43 @@ export default function App() {
     }
   }
 
+  async function handleLogin(e) {
+    e.preventDefault();
+    await loginWithCredentials(weiboIdInput.trim(), pinInput.trim());
+  }
+
   function handleLogout() {
     localStorage.removeItem(STORAGE_KEY);
     setAuth(null);
     setUserState(null);
     setCardsMap({});
-    setDrawnCard(null);
-    setIsOpeningPack(false);
+    setPackResult(null);
+    setLightboxCard(null);
     setConfirmedCheckin(false);
     setErrorMsg("");
   }
 
   async function handleDraw() {
-    if (!auth || userState?.checkedInToday || !confirmedCheckin || loading) return;
+    if (!auth || loading) return;
+    if (!isDevTester && (userState?.checkedInToday || !confirmedCheckin)) return;
+
     setErrorMsg("");
     setLoading(true);
-    setDrawnCard(null);
-    setIsOpeningPack(true);
+    setPackResult(null);
 
     try {
-      const [res] = await Promise.all([
-        fetch("/api/draw", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(auth),
-        }),
-        new Promise((resolve) => setTimeout(resolve, 680)),
-      ]);
+      const payload = {
+        ...auth,
+        ...(isDevTester && devPackSize !== "random"
+          ? { dev_pack_size: Number(devPackSize) }
+          : {}),
+      };
+
+      const res = await fetch("/api/draw", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
       const data = await res.json();
       if (!res.ok) {
         if (data.checkedInToday) {
@@ -167,16 +176,66 @@ export default function App() {
         }
         throw new Error(data.error || "抽卡失敗");
       }
-      setIsOpeningPack(false);
-      setDrawnCard(data.drawnCard);
-      setRevealKey((k) => k + 1);
+
+      const drawnCards =
+        Array.isArray(data.drawnCards) && data.drawnCards.length > 0
+          ? data.drawnCards
+          : data.drawnCard
+            ? [data.drawnCard]
+            : [];
+
+      setPackResult({
+        packSize: data.packSize || drawnCards.length || 1,
+        drawnCards,
+        key: Date.now(),
+      });
       setUserState(data.user);
-      setCardsMap(data.cards || {});
+      if (isDevTester) {
+        setCardsMap((prev) => {
+          const next = { ...prev };
+          for (const c of drawnCards) {
+            next[c.id] = (next[c.id] || 0) + 1;
+          }
+          return next;
+        });
+      } else {
+        setCardsMap(data.cards || {});
+      }
     } catch (err) {
-      setIsOpeningPack(false);
       setErrorMsg(err.message);
     } finally {
       setLoading(false);
+    }
+  }
+
+  function handleDevPreviewRarity(mode) {
+    if (!isDevTester) return;
+    const activeCards = GACHA_CONFIG.cards.filter((c) => c.active);
+    const pickByRarity = (rarity) => {
+      const pool = activeCards.filter((c) => c.rarity === rarity);
+      const list = pool.length > 0 ? pool : activeCards;
+      return list[Math.floor(Math.random() * list.length)];
+    };
+
+    if (mode === "ALL3") {
+      const cards = [pickByRarity("R"), pickByRarity("SR"), pickByRarity("SSR")].filter(
+        Boolean
+      );
+      setPackResult({ packSize: cards.length, drawnCards: cards, key: Date.now() });
+      setCardsMap((prev) => {
+        const next = { ...prev };
+        for (const c of cards) {
+          next[c.id] = (next[c.id] || 0) + 1;
+        }
+        return next;
+      });
+      return;
+    }
+
+    const card = pickByRarity(mode);
+    if (card) {
+      setPackResult({ packSize: 1, drawnCards: [card], key: Date.now() });
+      setCardsMap((prev) => ({ ...prev, [card.id]: (prev[card.id] || 0) + 1 }));
     }
   }
 
@@ -277,18 +336,25 @@ export default function App() {
   }
 
   return (
-    <div className="relative mx-auto flex min-h-screen max-w-xl flex-col px-4 pb-12 pt-4">
+    <div className="relative mx-auto flex min-h-screen max-w-xl flex-col px-3.5 pb-12 pt-3.5 sm:px-4">
       <StageBackdrop />
 
-      {/* Glassmorphism Top Bar */}
-      <header className="mb-4 flex items-center justify-between rounded-2xl border border-white/15 bg-white/[0.07] px-3.5 py-2.5 shadow-[0_8px_28px_rgba(0,0,0,0.35)] backdrop-blur-xl">
+      {/* Glassmorphism Top Bar：抽卡與集卡本圖示移至登出掣左邊 */}
+      <header className="mb-3.5 flex items-center justify-between gap-2 rounded-2xl border border-white/15 bg-white/[0.07] px-3 py-2 shadow-[0_8px_28px_rgba(0,0,0,0.35)] backdrop-blur-xl">
         <div className="flex min-w-0 items-center gap-2.5">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-pink-300/30 bg-gradient-to-br from-pink-400/25 to-amber-300/25 text-amber-200 shadow-inner">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-pink-300/30 bg-gradient-to-br from-pink-400/25 to-amber-300/25 text-amber-200 shadow-inner">
             <UserCheck className="h-4 w-4" />
           </div>
           <div className="min-w-0">
-            <div className="text-[10px] font-medium tracking-wider text-pink-200/75 uppercase">
-              Weibo ID
+            <div className="flex items-center gap-1.5">
+              <span className="text-[10px] font-medium tracking-wider text-pink-200/75 uppercase">
+                Weibo ID
+              </span>
+              {isDevTester ? (
+                <span className="rounded bg-amber-400/20 px-1.5 py-0 text-[9px] font-bold text-amber-200">
+                  DEV
+                </span>
+              ) : null}
             </div>
             <div className="truncate text-sm font-bold text-white">
               {userState.weibo_id}
@@ -296,154 +362,196 @@ export default function App() {
           </div>
         </div>
 
-        <button
-          onClick={handleLogout}
-          className="flex shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-white/15 active:scale-95"
-        >
-          <LogOut className="h-3.5 w-3.5" />
-          登出
-        </button>
-      </header>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <a
+            href={GACHA_CONFIG.supertopicUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex h-8 items-center gap-1 rounded-xl border border-pink-300/35 bg-pink-500/15 px-2.5 text-xs font-bold text-pink-100 transition hover:bg-pink-500/25 active:scale-95"
+          >
+            <Link2 className="h-3.5 w-3.5 text-pink-300" />
+            去超話
+          </a>
 
-      {/* Segmented Navigation Tabs */}
-      <nav className="mb-5 grid grid-cols-2 gap-1.5 rounded-2xl border border-white/15 bg-white/[0.06] p-1.5 backdrop-blur-xl">
-        <button
-          onClick={() => setTab("draw")}
-          className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold transition sm:text-sm ${
-            tab === "draw"
-              ? "bg-gradient-to-r from-pink-500 to-amber-400 text-slate-950 shadow-[0_4px_14px_rgba(244,114,182,0.4)]"
-              : "text-slate-300 hover:bg-white/5 hover:text-white"
-          }`}
-        >
-          <Sparkles className="h-4 w-4" />
-          每日簽到抽卡
-        </button>
-        <button
-          onClick={() => setTab("album")}
-          className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold transition sm:text-sm ${
-            tab === "album"
-              ? "bg-gradient-to-r from-pink-500 to-amber-400 text-slate-950 shadow-[0_4px_14px_rgba(244,114,182,0.4)]"
-              : "text-slate-300 hover:bg-white/5 hover:text-white"
-          }`}
-        >
-          <BookOpen className="h-4 w-4" />
-          我的卡冊 ({collectedUniqueCount}/{totalUniqueCards})
-        </button>
-      </nav>
+          <button
+            type="button"
+            onClick={() => setTab("draw")}
+            title="每日簽到抽卡"
+            aria-label="每日簽到抽卡"
+            className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border transition active:scale-95 ${
+              tab === "draw"
+                ? "border-amber-200/70 bg-gradient-to-br from-pink-500 to-amber-400 text-slate-950 shadow-[0_2px_10px_rgba(244,114,182,0.45)]"
+                : "border-white/15 bg-white/5 text-slate-200 hover:bg-white/15"
+            }`}
+          >
+            <Sparkles className="h-4 w-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setTab("album")}
+            title={`我的集卡本 (${collectedUniqueCount}/${totalUniqueCards})`}
+            aria-label="我的集卡本"
+            className={`relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border transition active:scale-95 ${
+              tab === "album"
+                ? "border-amber-200/70 bg-gradient-to-br from-pink-500 to-amber-400 text-slate-950 shadow-[0_2px_10px_rgba(244,114,182,0.45)]"
+                : "border-white/15 bg-white/5 text-slate-200 hover:bg-white/15"
+            }`}
+          >
+            <BookOpen className="h-4 w-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2.5 text-xs font-medium text-slate-200 transition hover:bg-white/15 active:scale-95"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            登出
+          </button>
+        </div>
+      </header>
 
       {tab === "draw" ? (
         <main className="flex flex-1 flex-col items-center">
-          {/* Check-in & Draw Glass Card */}
-          <div className="w-full rounded-3xl border border-white/15 bg-white/[0.07] p-5 shadow-[0_16px_40px_rgba(0,0,0,0.45)] backdrop-blur-2xl">
-            <div className="mb-4 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Star className="h-4 w-4 fill-amber-300 text-amber-300" />
-                <h2 className="text-base font-extrabold text-white">
-                  今日超話簽到任務
-                </h2>
-              </div>
-              <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[10px] font-semibold text-pink-100">
-                UTC+8 每日重置
-              </span>
-            </div>
-
-            <a
-              href={GACHA_CONFIG.supertopicUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mb-4 flex w-full items-center justify-center gap-2 rounded-2xl border border-pink-300/35 bg-gradient-to-r from-pink-500/20 to-violet-500/20 py-3 text-sm font-bold text-pink-100 shadow-inner transition hover:border-pink-300/60 hover:from-pink-500/30 hover:to-violet-500/30 active:scale-[0.98]"
-            >
-              <ExternalLink className="h-4 w-4 text-pink-300" />
-              前往超話簽到
-            </a>
-
-            {userState.checkedInToday ? (
-              <div className="flex items-center justify-center gap-2 rounded-2xl border border-emerald-400/30 bg-emerald-500/15 px-4 py-4 text-center text-sm font-semibold text-emerald-200 backdrop-blur">
-                <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-300" />
-                今日已完成，明天 00:00 (UTC+8) 再來
-              </div>
+          {/* 單一動態主按鈕：1. 確認簽到 -> 2. 立即抽卡 -> 3. 今日已完成簽到抽卡 */}
+          <div className="w-full rounded-2xl border border-white/15 bg-white/[0.07] p-3 shadow-[0_12px_32px_rgba(0,0,0,0.4)] backdrop-blur-2xl">
+            {userState.checkedInToday && !isDevTester ? (
+              <button
+                type="button"
+                disabled
+                className="flex w-full cursor-not-allowed items-center justify-center gap-1.5 rounded-xl border border-emerald-400/25 bg-emerald-500/15 py-3 text-sm font-bold text-emerald-200"
+              >
+                <CheckCircle2 className="h-4 w-4 text-emerald-300" />
+                今日已完成簽到抽卡
+              </button>
+            ) : !confirmedCheckin ? (
+              <button
+                type="button"
+                onClick={() => setConfirmedCheckin(true)}
+                className="w-full cursor-pointer rounded-xl border border-pink-300/45 bg-gradient-to-r from-pink-500/25 to-violet-500/25 py-3 text-sm font-black tracking-wider text-pink-100 shadow-inner transition hover:border-pink-300/75 hover:from-pink-500/35 hover:to-violet-500/35 active:scale-[0.98]"
+              >
+                確認簽到
+              </button>
             ) : (
-              <div className="space-y-4">
-                <label className="flex cursor-pointer items-center gap-3 rounded-2xl border border-white/15 bg-black/25 px-4 py-3 text-sm text-slate-100 transition hover:bg-black/35">
-                  <input
-                    type="checkbox"
-                    checked={confirmedCheckin}
-                    onChange={(e) => setConfirmedCheckin(e.target.checked)}
-                    className="h-4 w-4 rounded border-white/30 accent-pink-400"
-                  />
-                  <span>我確認今日已在超話完成簽到</span>
-                </label>
-
-                <button
-                  onClick={handleDraw}
-                  disabled={!confirmedCheckin || loading}
-                  className="w-full cursor-pointer rounded-2xl bg-gradient-to-r from-amber-300 via-pink-400 to-fuchsia-500 py-4 text-base font-black tracking-wider text-slate-950 shadow-[0_6px_0_#831843,0_14px_30px_rgba(244,114,182,0.45)] transition hover:brightness-105 active:translate-y-[4px] active:shadow-[0_2px_0_#831843] disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none disabled:active:translate-y-0"
-                >
-                  {loading ? "✨ 卡包發光中..." : "✨ 立即抽卡（每日 1 次）"}
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={handleDraw}
+                disabled={loading}
+                className="w-full cursor-pointer rounded-xl bg-gradient-to-r from-amber-300 via-pink-400 to-fuchsia-500 py-3 text-sm font-black tracking-wider text-slate-950 shadow-[0_4px_0_#831843,0_10px_24px_rgba(244,114,182,0.4)] transition hover:brightness-105 active:translate-y-[2px] active:shadow-[0_2px_0_#831843] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {loading ? "✨ 正在召喚卡包..." : "✨ 立即抽卡"}
+              </button>
             )}
 
+            {/* Dev 測試模式專用：卡包張數 + 指定 Level 預覽測試掣 */}
+            {isDevTester ? (
+              <div className="mt-2.5 space-y-1.5 rounded-xl border border-amber-300/25 bg-amber-400/10 px-2.5 py-2 text-[11px]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-amber-200">
+                    Dev 卡包測試：
+                  </span>
+                  <div className="flex gap-1">
+                    {[
+                      { val: "random", label: "按機率" },
+                      { val: 1, label: "1張" },
+                      { val: 2, label: "2張" },
+                      { val: 3, label: "3張" },
+                    ].map((opt) => (
+                      <button
+                        key={opt.val}
+                        type="button"
+                        onClick={() => setDevPackSize(opt.val)}
+                        className={`cursor-pointer rounded-lg px-2 py-0.5 text-[10px] font-bold transition ${
+                          devPackSize === opt.val
+                            ? "bg-amber-300 text-slate-950"
+                            : "bg-black/30 text-slate-200 hover:bg-black/50"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 border-t border-amber-300/15 pt-1.5">
+                  <span className="font-semibold text-amber-200">
+                    指定 Level 預覽：
+                  </span>
+                  <div className="flex flex-wrap gap-1">
+                    {[
+                      { mode: "R", label: "試抽 R" },
+                      { mode: "SR", label: "試抽 SR" },
+                      { mode: "SSR", label: "試抽 SSR" },
+                      { mode: "ALL3", label: "全Level 3張" },
+                    ].map((item) => (
+                      <button
+                        key={item.mode}
+                        type="button"
+                        onClick={() => handleDevPreviewRarity(item.mode)}
+                        className="cursor-pointer rounded-lg border border-amber-200/30 bg-black/35 px-2 py-0.5 text-[10px] font-bold text-amber-100 transition hover:bg-amber-300 hover:text-slate-950"
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ) : null}
+
             {errorMsg ? (
-              <p className="mt-3 rounded-xl border border-rose-400/30 bg-rose-500/15 px-3.5 py-2.5 text-xs text-rose-200">
+              <p className="mt-2.5 rounded-xl border border-rose-400/30 bg-rose-500/15 px-3 py-2 text-xs text-rose-200">
                 {errorMsg}
               </p>
             ) : null}
           </div>
 
-          {/* Pack Opening Glow / Card Reveal Stage */}
-          {isOpeningPack ? (
-            <div className="mt-8 flex flex-col items-center">
-              <div className="pack-glow-anim flex aspect-[3/4] w-52 flex-col items-center justify-center rounded-2xl border-2 border-amber-200/70 bg-gradient-to-br from-fuchsia-600/80 via-violet-700/80 to-amber-500/70 p-4 text-center backdrop-blur-xl">
-                <Sparkles className="h-10 w-10 animate-pulse text-amber-200" />
-                <span className="mt-3 text-xs font-extrabold tracking-widest text-white uppercase">
-                  Opening Pack...
-                </span>
+          {/* 抽卡包主舞台：撕開卡包 -> 卡背左右滑動 -> 點擊翻牌 */}
+          {packResult ? (
+            <PackOpener
+              key={packResult.key}
+              packSize={packResult.packSize}
+              drawnCards={packResult.drawnCards}
+              onComplete={() => setPackResult(null)}
+              onInspectCard={(card) => setLightboxCard(card)}
+            />
+          ) : (
+            <div className="mt-10 flex flex-col items-center text-center text-xs text-slate-300/70">
+              <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-2xl border border-white/10 bg-white/5">
+                <Sparkles className="h-5 w-5 text-amber-300/80" />
               </div>
+              <p>確認超話簽到後即可抽出 1～3 張隨機偶像卡包</p>
+              <p className="mt-1 text-[11px] text-slate-400">
+                （1 張最常見 · 2 張驚喜 · 3 張稀有大獎）
+              </p>
             </div>
-          ) : null}
-
-          {drawnCard && !isOpeningPack ? (
-            <div key={revealKey} className="relative mt-8 flex flex-col items-center">
-              {/* Expanding stage halo behind card */}
-              <div className="halo-expand-anim pointer-events-none absolute top-10 h-60 w-60 rounded-full bg-gradient-to-tr from-amber-300/40 via-pink-400/40 to-violet-400/40 blur-2xl" />
-
-              <div className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-400/15 px-3.5 py-1 text-xs font-extrabold tracking-widest text-amber-200 uppercase shadow">
-                <Sparkles className="h-3.5 w-3.5" />
-                恭喜獲得偶像小卡
-              </div>
-              <div className="card-reveal-anim w-56 sm:w-60">
-                <CardFrame card={drawnCard} />
-              </div>
-            </div>
-          ) : null}
+          )}
         </main>
       ) : (
         <main className="flex-1">
           {/* Idol Binder Header */}
-          <div className="mb-5 rounded-3xl border border-white/15 bg-gradient-to-br from-white/[0.09] via-fuchsia-500/10 to-amber-400/10 p-4 shadow-[0_12px_32px_rgba(0,0,0,0.4)] backdrop-blur-xl">
+          <div className="mb-4 rounded-2xl border border-white/15 bg-gradient-to-br from-white/[0.09] via-fuchsia-500/10 to-amber-400/10 p-3.5 shadow-[0_12px_32px_rgba(0,0,0,0.4)] backdrop-blur-xl">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <div className="text-[11px] font-semibold tracking-wider text-pink-200/80 uppercase">
+                <div className="text-[10px] font-semibold tracking-wider text-pink-200/80 uppercase">
                   Idol Photocard Binder
                 </div>
-                <div className="mt-0.5 text-lg font-black text-white">
+                <div className="mt-0.5 text-base font-black text-white">
                   @{userState.weibo_id}
                 </div>
               </div>
               <div className="text-right">
-                <div className="text-[11px] text-slate-300">圖鑑收集進度</div>
-                <div className="text-base font-extrabold text-amber-300">
+                <div className="text-[10px] text-slate-300">圖鑑收集進度</div>
+                <div className="text-sm font-extrabold text-amber-300">
                   {collectedUniqueCount} / {totalUniqueCards}{" "}
-                  <span className="text-xs font-medium text-slate-300">
+                  <span className="text-[11px] font-medium text-slate-300">
                     (共 {totalOwnedCount} 張)
                   </span>
                 </div>
               </div>
             </div>
 
-            {/* Collection Progress Bar */}
-            <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-black/40 p-[1px]">
+            <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-black/40 p-[1px]">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-pink-400 via-amber-300 to-emerald-300 transition-all duration-500"
                 style={{ width: `${progressPercent}%` }}
@@ -451,8 +559,8 @@ export default function App() {
             </div>
           </div>
 
-          {/* Mobile-first Photocard Grid */}
-          <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 sm:gap-4">
+          {/* 5 列緊湊細圖網格（固定 aspect-[3/4] 確保橫圖唔打橫） */}
+          <div className="grid grid-cols-5 gap-2 sm:gap-2.5">
             {GACHA_CONFIG.cards.map((card) => {
               const count = cardsMap[card.id] || 0;
               return (
@@ -461,12 +569,23 @@ export default function App() {
                   card={card}
                   count={count}
                   locked={count === 0}
+                  compact
+                  variant="thumb"
+                  fitMode="cover"
+                  onClick={() => setLightboxCard(card)}
                 />
               );
             })}
           </div>
         </main>
       )}
+
+      {/* 點擊放大 Lightbox 預覽視窗 */}
+      <CardLightbox
+        card={lightboxCard}
+        count={lightboxCard ? cardsMap[lightboxCard.id] || 0 : 0}
+        onClose={() => setLightboxCard(null)}
+      />
     </div>
   );
 }

@@ -1,71 +1,122 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { Lock } from "lucide-react";
+import {
+  getCardImageSources,
+  getCardLevelLabel,
+  RARITY_FRAME_CONFIG,
+} from "../config/cardAssets.js";
 
-const RARITY_STYLES = {
-  R: {
-    wrapper:
-      "p-[3px] rounded-2xl bg-gradient-to-br from-sky-200 via-white/95 to-sky-400 shadow-[0_10px_24px_-6px_rgba(56,189,248,0.45),0_2px_6px_rgba(0,0,0,0.5)]",
-    inner: "rounded-[13px] bg-slate-900 ring-1 ring-inset ring-white/40",
-    badge:
-      "bg-gradient-to-b from-white via-sky-100 to-sky-300 text-sky-900 border border-white/80 shadow-[0_2px_8px_rgba(56,189,248,0.45)]",
-  },
-  SR: {
-    wrapper:
-      "p-[3.5px] rounded-2xl bg-gradient-to-br from-purple-300 via-slate-100 to-violet-500 shadow-[0_12px_28px_-4px_rgba(168,85,247,0.55),0_0_18px_rgba(192,132,252,0.35)]",
-    inner:
-      "rounded-[12.5px] bg-slate-950 ring-1 ring-inset ring-purple-200/50",
-    badge:
-      "bg-gradient-to-b from-slate-100 via-purple-300 to-violet-600 text-white border border-purple-100/80 shadow-[0_2px_10px_rgba(168,85,247,0.75)]",
-  },
-  SSR: {
-    wrapper:
-      "p-[4px] rounded-2xl ssr-border-animated shadow-[0_14px_34px_-4px_rgba(251,191,36,0.65),0_0_28px_rgba(244,114,182,0.45)]",
-    inner:
-      "rounded-[12px] bg-slate-950 ssr-holo-sweep ring-1 ring-inset ring-amber-100/60",
-    badge:
-      "bg-gradient-to-b from-amber-100 via-yellow-300 to-amber-500 text-amber-950 border border-yellow-100 shadow-[0_3px_0_#92400e,0_6px_14px_rgba(245,158,11,0.75)] tracking-wider",
-  },
-};
-
-export default function CardFrame({ card, count, locked = false, className = "" }) {
+export default function CardFrame({
+  card,
+  count,
+  locked = false,
+  compact = false,
+  variant = "thumb",
+  fitMode = "cover",
+  onClick,
+  className = "",
+}) {
+  const { primary, fallback } = getCardImageSources(card.image, variant);
+  const [imgSrc, setImgSrc] = useState(primary);
   const [imgError, setImgError] = useState(false);
-  const style = RARITY_STYLES[card.rarity] || RARITY_STYLES.R;
+  const [overlayError, setOverlayError] = useState(false);
+
+  useEffect(() => {
+    setImgSrc(primary);
+    setImgError(false);
+  }, [primary]);
+
+  const frameCfg = RARITY_FRAME_CONFIG[card.rarity] || RARITY_FRAME_CONFIG.R;
+  const levelLabel = getCardLevelLabel(card);
+  const isSSR = card.rarity === "SSR";
+
+  function handleImageError() {
+    if (imgSrc !== fallback && fallback) {
+      setImgSrc(fallback);
+    } else {
+      setImgError(true);
+    }
+  }
 
   return (
     <div
+      onClick={onClick}
+      role={onClick ? "button" : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={
+        onClick
+          ? (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onClick();
+              }
+            }
+          : undefined
+      }
       className={`group relative select-none transition-transform duration-300 ${
-        locked ? "opacity-75" : "hover:-translate-y-0.5"
-      } ${style.wrapper} ${className}`}
+        compact ? "rounded-[6px] p-[2px]" : "rounded-[8px] p-[3.5px]"
+      } ${locked ? "opacity-75" : "hover:-translate-y-0.5"} ${
+        onClick ? "cursor-pointer" : ""
+      } ${frameCfg.frameClass} ${className}`}
     >
-      <div className={`relative aspect-[3/4] w-full overflow-hidden ${style.inner}`}>
+      <div
+        className={`relative aspect-[3/4] w-full overflow-hidden bg-slate-950 ${
+          compact ? "rounded-[4px]" : "rounded-[5px]"
+        } ${isSSR && !locked ? "ssr-holo-sweep" : ""} ring-1 ring-inset ring-white/30`}
+      >
         {!imgError ? (
           <img
-            src={card.image}
+            src={imgSrc}
             alt={card.name}
-            onError={() => setImgError(true)}
-            className={`h-full w-full object-cover transition-transform duration-500 ${
+            onError={handleImageError}
+            className={`h-full w-full transition-transform duration-500 ${
+              fitMode === "contain" ? "object-contain bg-slate-950" : "object-cover"
+            } ${
               locked
-                ? "grayscale brightness-35 contrast-75"
+                ? "scale-110 blur-md grayscale brightness-[0.26] contrast-125"
                 : "group-hover:scale-[1.03]"
             }`}
             loading="lazy"
           />
         ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-b from-slate-800/95 to-slate-950 p-3 text-center text-xs text-slate-400">
+          <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-b from-slate-800/95 to-slate-950 p-2 text-center text-[10px] text-slate-400">
             <span className="font-semibold text-slate-200">{card.name}</span>
-            <span className="mt-1 break-all text-[10px] opacity-65">
-              {card.image}
-            </span>
           </div>
         )}
 
-        {/* Glossy photocard top-left sheen */}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/20 via-transparent to-transparent opacity-60" />
+        {/* 未抽到（Locked）深色遮罩與中央鎖頭圖示 */}
+        {locked ? (
+          <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-slate-950/55">
+            <div
+              className={`flex items-center justify-center rounded-full border border-white/20 bg-black/55 text-slate-200/85 backdrop-blur-sm ${
+                compact ? "h-6 w-6" : "h-10 w-10"
+              }`}
+            >
+              <Lock className={compact ? "h-3 w-3" : "h-4 w-4"} />
+            </div>
+          </div>
+        ) : null}
 
-        {/* Bottom gradient for card title & badge contrast */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />
+        {/* 可選透明 PNG 邊框圖層 */}
+        {frameCfg.overlayImage && !overlayError ? (
+          <img
+            src={frameCfg.overlayImage}
+            alt=""
+            onError={() => setOverlayError(true)}
+            className="pointer-events-none absolute inset-0 z-20 h-full w-full object-fill"
+          />
+        ) : null}
+
+        {/* 光澤與底部文字對比漸層 */}
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/15 via-transparent to-transparent opacity-60" />
+        <div
+          className={`pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent ${
+            compact ? "h-10" : "h-20"
+          }`}
+        />
 
         {/* Event tag (top-left) */}
-        {card.eventTag ? (
+        {card.eventTag && !compact ? (
           <span className="absolute left-2 top-2 z-10 rounded-full border border-white/30 bg-gradient-to-r from-pink-500/90 to-rose-500/90 px-2.5 py-0.5 text-[10px] font-bold tracking-wide text-white shadow-md backdrop-blur-md">
             {card.eventTag}
           </span>
@@ -73,21 +124,33 @@ export default function CardFrame({ card, count, locked = false, className = "" 
 
         {/* Duplicate count badge (top-right) */}
         {count && count > 1 ? (
-          <span className="absolute right-2 top-2 z-10 rounded-full border border-amber-300/60 bg-black/70 px-2 py-0.5 text-[11px] font-extrabold text-amber-200 shadow-md backdrop-blur-md">
+          <span
+            className={`absolute z-10 rounded-full border border-amber-300/60 bg-black/75 font-extrabold text-amber-200 shadow-md backdrop-blur-md ${
+              compact
+                ? "right-1 top-1 px-1.5 py-0 text-[9px]"
+                : "right-2 top-2 px-2 py-0.5 text-[11px]"
+            }`}
+          >
             ×{count}
           </span>
         ) : null}
 
         {/* Card name (bottom-left) */}
-        <div className="absolute bottom-2.5 left-2.5 right-14 z-10 truncate text-xs font-bold tracking-wide text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
-          {card.name}
-        </div>
+        {!compact ? (
+          <div className="absolute bottom-2.5 left-2.5 right-16 z-10 truncate text-xs font-bold tracking-wide text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
+            {card.name}
+          </div>
+        ) : null}
 
-        {/* Rarity badge (bottom-right) */}
+        {/* Level / Rarity badge */}
         <span
-          className={`absolute bottom-2 right-2 z-10 rounded-lg px-2 py-0.5 text-[11px] font-black ${style.badge}`}
+          className={`absolute z-10 font-black ${frameCfg.badgeClass} ${
+            compact
+              ? "bottom-1 right-1 rounded px-1 py-0 text-[8px] leading-tight"
+              : "bottom-2 right-2 rounded-lg px-2 py-0.5 text-[10px]"
+          }`}
         >
-          {card.rarity}
+          {levelLabel}
         </span>
       </div>
     </div>

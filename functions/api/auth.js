@@ -43,13 +43,22 @@ export async function onRequestPost(context) {
 
     const today = getTodayUTC8();
     const cards = await getUserCardsMap(DB, user.id);
+    const devWeiboId = String(context.env?.DEV_WEIBO_ID || "").trim();
+    const devPinCode = String(context.env?.DEV_PIN_CODE || "").trim();
+    const isDev = Boolean(
+      devWeiboId &&
+        devPinCode &&
+        weiboId === devWeiboId &&
+        pinCode === devPinCode
+    );
 
     return jsonResponse({
       user: {
         id: user.id,
         weibo_id: user.weibo_id,
         last_checkin_date: user.last_checkin_date,
-        checkedInToday: user.last_checkin_date === today,
+        checkedInToday: isDev ? false : user.last_checkin_date === today,
+        isDev,
       },
       cards,
       isNewUser,

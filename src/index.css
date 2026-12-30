@@ -41,44 +41,54 @@
   }
 }
 
-@keyframes packGlowPulse {
+@keyframes packFloat {
   0%,
   100% {
-    transform: scale(0.97) rotate(-1deg);
-    box-shadow: 0 0 25px rgba(244, 114, 182, 0.45), 0 0 60px rgba(251, 191, 36, 0.25);
+    transform: translateY(0px) rotate(-0.6deg);
   }
   50% {
-    transform: scale(1.04) rotate(1deg);
-    box-shadow: 0 0 42px rgba(251, 191, 36, 0.75), 0 0 85px rgba(192, 132, 252, 0.5);
+    transform: translateY(-6px) rotate(0.6deg);
   }
 }
 
-@keyframes cardFlipReveal {
+@keyframes packTearTop {
   0% {
-    opacity: 0;
-    transform: perspective(1000px) rotateY(105deg) scale(0.76);
-    filter: brightness(1.7);
-  }
-  55% {
+    transform: translateY(0) rotate(0deg);
     opacity: 1;
-    transform: perspective(1000px) rotateY(-10deg) scale(1.05);
-    filter: brightness(1.15);
   }
   100% {
-    opacity: 1;
-    transform: perspective(1000px) rotateY(0deg) scale(1);
-    filter: brightness(1);
+    transform: translateY(-48px) translateX(24px) rotate(12deg);
+    opacity: 0;
   }
 }
 
-@keyframes haloExpand {
+@keyframes packFlashBurst {
   0% {
-    opacity: 0.9;
-    transform: scale(0.65);
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1.25);
   }
   100% {
     opacity: 0;
-    transform: scale(1.45);
+    transform: scale(1.9);
+  }
+}
+
+@keyframes ssrBurstRing {
+  0% {
+    opacity: 0;
+    transform: scale(0.55) rotate(0deg);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1.08) rotate(35deg);
+  }
+  100% {
+    opacity: 0.25;
+    transform: scale(1.28) rotate(90deg);
   }
 }
 
@@ -91,7 +101,24 @@
   animation: floatGlow 8s ease-in-out infinite;
 }
 
-.ssr-border-animated {
+/* =====================================================
+ * 自訂稀有度邊框 Class（可自由修改純 CSS 特效）
+ * ===================================================== */
+.frame-r {
+  background: linear-gradient(135deg, #bae6fd, #ffffff, #38bdf8);
+  box-shadow:
+    0 10px 24px -6px rgba(56, 189, 248, 0.45),
+    0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+.frame-sr {
+  background: linear-gradient(135deg, #d8b4fe, #f8fafc, #8b5cf6);
+  box-shadow:
+    0 12px 28px -4px rgba(168, 85, 247, 0.55),
+    0 0 18px rgba(192, 132, 252, 0.35);
+}
+
+.frame-ssr {
   background: linear-gradient(
     125deg,
     #f59e0b,
@@ -104,6 +131,9 @@
   );
   background-size: 280% 280%;
   animation: ssrBorderGlow 3.6s ease infinite;
+  box-shadow:
+    0 14px 34px -4px rgba(251, 191, 36, 0.65),
+    0 0 28px rgba(244, 114, 182, 0.45);
 }
 
 .ssr-holo-sweep::after {
@@ -124,14 +154,91 @@
   animation: ssrSweep 3s ease-in-out infinite;
 }
 
-.pack-glow-anim {
-  animation: packGlowPulse 0.85s ease-in-out infinite;
+/* 卡包互動動畫 */
+.pack-float-anim {
+  animation: packFloat 3.4s ease-in-out infinite;
 }
 
-.card-reveal-anim {
-  animation: cardFlipReveal 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+.pack-tear-top-anim {
+  animation: packTearTop 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-.halo-expand-anim {
-  animation: haloExpand 0.9s ease-out forwards;
+@keyframes ssrPackBreathe {
+  0%,
+  100% {
+    box-shadow:
+      0 0 14px rgba(251, 191, 36, 0.35),
+      inset 0 0 10px rgba(253, 224, 71, 0.2);
+  }
+  50% {
+    box-shadow:
+      0 0 26px rgba(253, 224, 71, 0.65),
+      inset 0 0 18px rgba(253, 224, 71, 0.38);
+  }
+}
+
+.ssr-pack-glow {
+  animation: ssrPackBreathe 2.2s ease-in-out infinite;
+}
+
+.ssr-sheen-clean::after {
+  content: "";
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(254, 240, 138, 0.14) 35%,
+    rgba(255, 255, 255, 0.36) 50%,
+    rgba(254, 240, 138, 0.14) 65%,
+    transparent 100%
+  );
+  pointer-events: none;
+  animation: ssrSweep 2.8s ease-in-out infinite;
+}
+
+.pack-flash-anim {
+  animation: packFlashBurst 0.65s ease-out forwards;
+}
+
+.ssr-burst-anim {
+  animation: ssrBurstRing 1.4s ease-out forwards;
+}
+
+/* 3D 翻牌工具類 */
+.perspective-1200 {
+  perspective: 1200px;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.rotate-y-180 {
+  transform: rotateY(180deg);
+}
+
+.flip-transition-normal {
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.flip-transition-ssr {
+  transition: transform 1.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* 隱藏橫向滑動卷軸 */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }

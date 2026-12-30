@@ -1,0 +1,53 @@
+import React, { useEffect } from "react";
+import { getCardLevelLabel } from "../config/cardAssets.js";
+import CardFrame from "./CardFrame.jsx";
+
+export default function CardLightbox({ card, count = 0, onClose }) {
+  useEffect(() => {
+    if (!card) return;
+    function onKeyDown(e) {
+      if (e.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [card, onClose]);
+
+  if (!card) return null;
+
+  return (
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex cursor-pointer items-center justify-center bg-black/80 p-4 backdrop-blur-md"
+    >
+      <div className="relative flex w-full max-w-sm flex-col items-center rounded-2xl border border-white/15 bg-[#120d26]/95 p-5 shadow-[0_24px_60px_rgba(0,0,0,0.75)]">
+        {/* 高清大圖：再點擊一次卡面即可關閉並返回集卡本 */}
+        <div className="w-64 sm:w-72">
+          <CardFrame
+            card={card}
+            count={count}
+            locked={count === 0}
+            variant="full"
+            fitMode="contain"
+            onClick={onClose}
+          />
+        </div>
+
+        <div className="mt-4 w-full text-center">
+          <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-0.5 text-xs font-extrabold text-amber-300">
+            <span>{getCardLevelLabel(card)}</span>
+            {card.eventTag ? (
+              <>
+                <span className="text-white/40">•</span>
+                <span className="text-pink-200">{card.eventTag}</span>
+              </>
+            ) : null}
+          </div>
+          <h3 className="mt-2 text-base font-black text-white">{card.name}</h3>
+          <p className="mt-1 text-xs text-slate-300">
+            {count > 0 ? `目前擁有 ${count} 張` : "尚未解鎖此小卡"}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}

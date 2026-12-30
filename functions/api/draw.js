@@ -1,6 +1,26 @@
 import { GACHA_CONFIG } from "../../src/config/gachaConfig.js";
 import { getTodayUTC8, getUserCardsMap, jsonResponse } from "./_utils.js";
 
+function rollPackSize() {
+  const weights = GACHA_CONFIG.packWeights || { 1: 65, 2: 25, 3: 10 };
+  const entries = [1, 2, 3].map((size) => ({
+    size,
+    weight: Math.max(0, Number(weights[size] ?? 0)),
+  }));
+  const totalWeight = entries.reduce((sum, item) => sum + item.weight, 0);
+
+  if (totalWeight <= 0) return 1;
+
+  let roll = Math.random() * totalWeight;
+  for (const item of entries) {
+    roll -= item.weight;
+    if (roll <= 0) {
+      return item.size;
+    }
+  }
+  return 1;
+}
+
 function drawRandomCard() {
   const activeCards = GACHA_CONFIG.cards.filter((c) => c.active);
   if (activeCards.length === 0) {
@@ -56,6 +76,15 @@ export async function onRequestPost(context) {
       return jsonResponse({ error: "請先登入有效帳號" }, 400);
     }
 
+    const devWeiboId = String(context.env?.DEV_WEIBO_ID || "").trim();
+    const devPinCode = String(context.env?.DEV_PIN_CODE || "").trim();
+    const isDevTester = Boolean(
+      devWeiboId &&
+        devPinCode &&
+        weiboId === devWeiboId &&
+        pinCode === devPinCode
+    );
+
     const user = await DB.prepare(
       "SELECT id, weibo_id, pin_code, last_checkin_date FROM users WHERE weibo_id = ?"
     )
@@ -67,7 +96,7 @@ export async function onRequestPost(context) {
     }
 
     const today = getTodayUTC8();
-    if (user.last_checkin_date === today) {
+    if (!isDevTester && user.last_checkin_date === today) {
       return jsonResponse(
         {
           error: "今日已完成，明天 00:00 (UTC+8) 再來",
@@ -78,30 +107,51 @@ export async function onRequestPost(context) {
       );
     }
 
-    const drawnCard = drawRandomCard();
-    if (!drawnCard) {
-      return jsonResponse({ error: "目前沒有可抽取的卡牌" }, 500);
+    const requestedDevSize = Number(body?.dev_pack_size);
+    const packSize =
+      isDevTester && [1, 2, 3].includes(requestedDevSize)
+        ? requestedDevSize
+        : rollPackSize();
+
+    const drawnCards = [];
+    for (let i = 0; i < packSize; i += 1) {
+      const card = drawRandomCard();
+      if (!card) {
+        return jsonResponse({ error: "目前沒有可抽取的卡牌" }, 500);
+      }
+      drawnCards.push(card);
     }
 
-    await DB.batch([
+    const statements = drawnCards.map((card) =>
       DB.prepare("INSERT INTO user_cards (user_id, card_id) VALUES (?, ?)").bind(
         user.id,
-        drawnCard.id
-      ),
-      DB.prepare(
-        "UPDATE users SET last_checkin_date = ? WHERE id = ?"
-      ).bind(today, user.id),
-    ]);
+        card.id
+      )
+    );
+
+    if (!isDevTester) {
+      statements.push(
+        DB.prepare("UPDATE users SET last_checkin_date = ? WHERE id = ?").bind(
+          today,
+          user.id
+        )
+      );
+    }
+
+    await DB.batch(statements);
 
     const cards = await getUserCardsMap(DB, user.id);
 
     return jsonResponse({
-      drawnCard,
+      packSize,
+      drawnCard: drawnCards[0],
+      drawnCards,
       user: {
         id: user.id,
         weibo_id: user.weibo_id,
-        last_checkin_date: today,
-        checkedInToday: true,
+        last_checkin_date: isDevTester ? user.last_checkin_date : today,
+        checkedInToday: isDevTester ? false : true,
+        isDev: isDevTester,
       },
       cards,
       today,
