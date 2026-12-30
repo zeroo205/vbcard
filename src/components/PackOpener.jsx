@@ -419,7 +419,7 @@ export default function PackOpener({
               <div className="relative z-10 flex flex-col items-center rounded-xl border border-amber-200/40 bg-slate-950/80 px-4 py-2.5 text-center">
                 <ArrowUp className="h-5 w-5 animate-bounce text-amber-300" />
                 <span className="mt-0.5 text-xs font-black tracking-wide text-white">
-                  向上滑動抽出小卡
+                  向上滑動抽出小卡（共 {drawnCards.length || packSize} 張）
                 </span>
                 <div className="mt-1.5 h-1 w-24 overflow-hidden rounded-full bg-white/20">
                   <div

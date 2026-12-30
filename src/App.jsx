@@ -155,6 +155,7 @@ export default function App() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(credentials));
       setAuth(credentials);
       setUserState(data.user);
+      setTab("draw");
       // Dev 測試每次登入都由空白集卡本開始，方便睇未抽到卡嘅鎖定效果
       setCardsMap(data.user?.isDev ? {} : data.cards || {});
     } catch (err) {
@@ -396,16 +397,6 @@ export default function App() {
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
-          <a
-            href={GACHA_CONFIG.supertopicUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex h-8 items-center gap-1 rounded-xl border border-pink-300/35 bg-pink-500/15 px-2.5 text-xs font-bold text-pink-100 transition hover:bg-pink-500/25 active:scale-95"
-          >
-            <Link2 className="h-3.5 w-3.5 text-pink-300" />
-            去超話
-          </a>
-
           <button
             type="button"
             onClick={() => setTab("draw")}
@@ -447,7 +438,10 @@ export default function App() {
 
       {tab === "draw" ? (
         <main className="flex flex-1 flex-col items-center">
-          {/* 單一動態主按鈕：1. 確認簽到 -> 2. 立即抽卡 -> 3. 今日已完成簽到抽卡 */}
+          {/* 動態主按鈕區：
+              1. 未簽到：左「確認簽到」＋ 右「去超話」
+              2. 已簽到未抽卡：全寬「立即抽卡」
+              3. 今日已完成：全寬「今日已完成簽到抽卡」 */}
           <div className="w-full rounded-2xl border border-white/15 bg-white/[0.07] p-3 shadow-[0_12px_32px_rgba(0,0,0,0.4)] backdrop-blur-2xl">
             {userState.checkedInToday && !isDevTester ? (
               <button
@@ -459,13 +453,24 @@ export default function App() {
                 今日已完成簽到抽卡
               </button>
             ) : !confirmedCheckin ? (
-              <button
-                type="button"
-                onClick={() => setConfirmedCheckin(true)}
-                className="w-full cursor-pointer rounded-xl border border-pink-300/45 bg-gradient-to-r from-pink-500/25 to-violet-500/25 py-3 text-sm font-black tracking-wider text-pink-100 shadow-inner transition hover:border-pink-300/75 hover:from-pink-500/35 hover:to-violet-500/35 active:scale-[0.98]"
-              >
-                確認簽到
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmedCheckin(true)}
+                  className="flex-1 cursor-pointer rounded-xl border border-pink-300/45 bg-gradient-to-r from-pink-500/25 to-violet-500/25 py-3 text-sm font-black tracking-wider text-pink-100 shadow-inner transition hover:border-pink-300/75 hover:from-pink-500/35 hover:to-violet-500/35 active:scale-[0.98]"
+                >
+                  確認簽到
+                </button>
+                <a
+                  href={GACHA_CONFIG.supertopicUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-pink-300/35 bg-pink-500/15 px-4 py-3 text-sm font-bold text-pink-100 transition hover:bg-pink-500/25 active:scale-[0.98]"
+                >
+                  <Link2 className="h-4 w-4 text-pink-300" />
+                  去超話
+                </a>
+              </div>
             ) : (
               <button
                 type="button"
