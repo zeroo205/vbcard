@@ -8,6 +8,7 @@ const ORIGINALS_DIR = path.join(CARDS_ROOT, 'originals');
 const THUMBS_DIR = path.join(CARDS_ROOT, 'thumbs');
 const FULL_DIR = path.join(CARDS_ROOT, 'full');
 const MANIFEST_PATH = './src/data/cards.json';
+const PUBLIC_MANIFEST_PATH = './public/cards/cards.json';
 
 const THUMB_WIDTH = 400;
 const THUMB_QUALITY = 79;
@@ -142,5 +143,7 @@ manifestEntries.sort((a, b) => {
   return a.id.localeCompare(b.id, undefined, { numeric: true, sensitivity: 'base' });
 });
 
-fs.writeFileSync(MANIFEST_PATH, JSON.stringify(manifestEntries, null, 2) + '\n', 'utf8');
-console.log(`\n📦 已自動更新卡池清單：${MANIFEST_PATH}（共 ${manifestEntries.length} 張卡）`);
+const manifestJson = JSON.stringify(manifestEntries, null, 2) + '\n';
+fs.writeFileSync(MANIFEST_PATH, manifestJson, 'utf8');
+fs.writeFileSync(PUBLIC_MANIFEST_PATH, manifestJson, 'utf8');
+console.log(`\n📦 已自動更新卡池清單：${MANIFEST_PATH} & ${PUBLIC_MANIFEST_PATH}（共 ${manifestEntries.length} 張卡）`);

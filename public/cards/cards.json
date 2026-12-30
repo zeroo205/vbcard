@@ -1,0 +1,68 @@
+[
+  {
+    "id": "ssr_001",
+    "name": "SSR 卡 001",
+    "rarity": "SSR",
+    "levelLabel": "SSR 001",
+    "thumbUrl": "/cards/thumbs/ssr_001.webp",
+    "fullUrl": "/cards/full/ssr_001.webp",
+    "image": "/cards/full/ssr_001.webp",
+    "eventTag": "",
+    "active": true
+  },
+  {
+    "id": "ssr_002",
+    "name": "SSR 卡 002",
+    "rarity": "SSR",
+    "levelLabel": "SSR 002",
+    "thumbUrl": "/cards/thumbs/ssr_002.webp",
+    "fullUrl": "/cards/full/ssr_002.webp",
+    "image": "/cards/full/ssr_002.webp",
+    "eventTag": "",
+    "active": true
+  },
+  {
+    "id": "sr_001",
+    "name": "SR 卡 001",
+    "rarity": "SR",
+    "levelLabel": "SR 001",
+    "thumbUrl": "/cards/thumbs/sr_001.webp",
+    "fullUrl": "/cards/full/sr_001.webp",
+    "image": "/cards/full/sr_001.webp",
+    "eventTag": "",
+    "active": true
+  },
+  {
+    "id": "sr_002",
+    "name": "SR 卡 002",
+    "rarity": "SR",
+    "levelLabel": "SR 002",
+    "thumbUrl": "/cards/thumbs/sr_002.webp",
+    "fullUrl": "/cards/full/sr_002.webp",
+    "image": "/cards/full/sr_002.webp",
+    "eventTag": "",
+    "active": true
+  },
+  {
+    "id": "r_001",
+    "name": "R 卡 001",
+    "rarity": "R",
+    "levelLabel": "R 001",
+    "thumbUrl": "/cards/thumbs/r_001.webp",
+    "fullUrl": "/cards/full/r_001.webp",
+    "image": "/cards/full/r_001.webp",
+    "eventTag": "",
+    "active": true
+  },
+  {
+    "id": "r_002",
+    "name": "R 卡 002",
+    "rarity": "R",
+    "levelLabel": "R 002",
+    "thumbUrl": "/cards/thumbs/r_002.webp",
+    "fullUrl": "/cards/full/r_002.webp",
+    "image": "/cards/full/r_002.webp",
+    "eventTag": "",
+    "active": true
+  }
+]

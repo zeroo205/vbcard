@@ -60,6 +60,7 @@ export default function App() {
   const [auth, setAuth] = useState(null); // { weibo_id, pin_code }
   const [userState, setUserState] = useState(null);
   const [cardsMap, setCardsMap] = useState({});
+  const [cardsCatalog, setCardsCatalog] = useState(GACHA_CONFIG.cards);
 
   const [tab, setTab] = useState("draw"); // "draw" | "album"
   const [confirmedCheckin, setConfirmedCheckin] = useState(false);
@@ -86,7 +87,24 @@ export default function App() {
     return data;
   }
 
+  async function refreshCatalog() {
+    try {
+      const res = await fetch(`/cards/cards.json?t=${Date.now()}`, {
+        cache: "no-store",
+      });
+      if (res.ok) {
+        const list = await res.json();
+        if (Array.isArray(list) && list.length > 0) {
+          setCardsCatalog(list);
+        }
+      }
+    } catch {
+      // 網路或靜態檔案暫時失敗時沿用現有卡池
+    }
+  }
+
   useEffect(() => {
+    refreshCatalog();
     const saved = localStorage.getItem(STORAGE_KEY);
     if (!saved) {
       setInitializing(false);
@@ -113,6 +131,20 @@ export default function App() {
       setInitializing(false);
     }
   }, []);
+
+  // 每次切換到「我的集卡本」分頁時，自動向後端同步最新卡池與已擁有卡片
+  useEffect(() => {
+    if (tab !== "album" || !auth) return;
+    refreshCatalog();
+    if (!userState?.isDev) {
+      performAuth(auth.weibo_id, auth.pin_code)
+        .then((data) => {
+          setUserState(data.user);
+          setCardsMap(data.cards || {});
+        })
+        .catch(() => {});
+    }
+  }, [tab, auth]);
 
   async function loginWithCredentials(weibo_id, pin_code) {
     setErrorMsg("");
@@ -190,6 +222,7 @@ export default function App() {
         key: Date.now(),
       });
       setUserState(data.user);
+      refreshCatalog();
       if (isDevTester) {
         setCardsMap((prev) => {
           const next = { ...prev };
@@ -210,7 +243,7 @@ export default function App() {
 
   function handleDevPreviewRarity(mode) {
     if (!isDevTester) return;
-    const activeCards = GACHA_CONFIG.cards.filter((c) => c.active);
+    const activeCards = cardsCatalog.filter((c) => c.active);
     const pickByRarity = (rarity) => {
       const pool = activeCards.filter((c) => c.rarity === rarity);
       const list = pool.length > 0 ? pool : activeCards;
@@ -239,8 +272,8 @@ export default function App() {
     }
   }
 
-  const totalUniqueCards = GACHA_CONFIG.cards.length;
-  const collectedUniqueCount = GACHA_CONFIG.cards.filter(
+  const totalUniqueCards = cardsCatalog.length;
+  const collectedUniqueCount = cardsCatalog.filter(
     (c) => (cardsMap[c.id] || 0) > 0
   ).length;
   const totalOwnedCount = Object.values(cardsMap).reduce((a, b) => a + b, 0);
@@ -561,7 +594,7 @@ export default function App() {
 
           {/* 5 列緊湊細圖網格（固定 aspect-[3/4] 確保橫圖唔打橫） */}
           <div className="grid grid-cols-5 gap-2 sm:gap-2.5">
-            {GACHA_CONFIG.cards.map((card) => {
+            {cardsCatalog.map((card) => {
               const count = cardsMap[card.id] || 0;
               return (
                 <CardFrame
