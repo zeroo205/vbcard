@@ -7,6 +7,7 @@ const CARDS_ROOT = './public/cards';
 const ORIGINALS_DIR = path.join(CARDS_ROOT, 'originals');
 const THUMBS_DIR = path.join(CARDS_ROOT, 'thumbs');
 const FULL_DIR = path.join(CARDS_ROOT, 'full');
+const MANIFEST_PATH = './src/data/cards.json';
 
 const THUMB_WIDTH = 400;
 const THUMB_QUALITY = 79;
@@ -15,10 +16,32 @@ const FULL_WIDTH = 1360;
 const FULL_QUALITY = 85;
 
 const IMAGE_EXT_REGEX = /\.(jpe?g|png|webp|jfif|heic|heif)$/i;
+const RARITY_ORDER = { SSR: 0, SR: 1, R: 2 };
 
 fs.mkdirSync(ORIGINALS_DIR, { recursive: true });
 fs.mkdirSync(THUMBS_DIR, { recursive: true });
 fs.mkdirSync(FULL_DIR, { recursive: true });
+fs.mkdirSync(path.dirname(MANIFEST_PATH), { recursive: true });
+
+function parseCardMeta(base) {
+  const match = base.match(/^(ssr|sr|r)[_-]?(.*)$/i);
+  const rarity = match ? match[1].toUpperCase() : 'R';
+  const suffix = match && match[2] ? match[2].trim() : '';
+  const levelLabel = suffix ? `${rarity} ${suffix}` : rarity;
+  const name = suffix ? `${rarity} 卡 ${suffix}` : base;
+
+  return {
+    id: base,
+    name,
+    rarity,
+    levelLabel,
+    thumbUrl: `/cards/thumbs/${base}.webp`,
+    fullUrl: `/cards/full/${base}.webp`,
+    image: `/cards/full/${base}.webp`,
+    eventTag: '',
+    active: true,
+  };
+}
 
 function collectSourceFiles() {
   const sources = new Map();
@@ -80,6 +103,8 @@ if (sources.length === 0) {
 
 console.log(`🖼️ 搵到 ${sources.length} 張原圖，開始生成雙尺寸 WebP（原圖絕對保留）...\n`);
 
+const manifestEntries = [];
+
 for (const { base, filePath, fileName } of sources) {
   const beforeMB = (fs.statSync(filePath).size / 1024 / 1024).toFixed(2);
   const thumbOut = path.join(THUMBS_DIR, `${base}.webp`);
@@ -103,7 +128,19 @@ for (const { base, filePath, fileName } of sources) {
     console.log(
       `✅ ${fileName} (${beforeMB}MB) -> thumbs/${base}.webp (${thumbKB}KB) | full/${base}.webp (${fullKB}KB)`
     );
+
+    manifestEntries.push(parseCardMeta(base));
   } catch (err) {
     console.error(`❌ 處理失敗 ${fileName}:`, err.message);
   }
 }
+
+// 依稀有度（SSR -> SR -> R）及檔名自然排序
+manifestEntries.sort((a, b) => {
+  const orderDiff = (RARITY_ORDER[a.rarity] ?? 9) - (RARITY_ORDER[b.rarity] ?? 9);
+  if (orderDiff !== 0) return orderDiff;
+  return a.id.localeCompare(b.id, undefined, { numeric: true, sensitivity: 'base' });
+});
+
+fs.writeFileSync(MANIFEST_PATH, JSON.stringify(manifestEntries, null, 2) + '\n', 'utf8');
+console.log(`\n📦 已自動更新卡池清單：${MANIFEST_PATH}（共 ${manifestEntries.length} 張卡）`);

@@ -16,7 +16,12 @@ export default function CardFrame({
   onClick,
   className = "",
 }) {
-  const { primary, fallback } = getCardImageSources(card.image, variant);
+  const derived = getCardImageSources(card.image, variant);
+  const primary =
+    variant === "full"
+      ? card.fullUrl || derived.primary
+      : card.thumbUrl || derived.primary;
+  const fallback = derived.fallback;
   const [imgSrc, setImgSrc] = useState(primary);
   const [imgError, setImgError] = useState(false);
   const [overlayError, setOverlayError] = useState(false);
