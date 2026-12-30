@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowUp, Sparkles } from "lucide-react";
+import { ArrowUp, Crown, Sparkles, Star } from "lucide-react";
 import {
   CARD_BACK_IMAGE,
   getCardLevelLabel,
@@ -48,46 +48,200 @@ function CardBackFace({ onClick }) {
   );
 }
 
-function FlipRevealCard({ card, onCardClick }) {
+function StarburstSvg({ className = "", color = "#fef08a", coreColor = "#ffffff" }) {
+  return (
+    <svg
+      viewBox="0 0 64 64"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+    >
+      <path
+        d="M32 2C34 21 43 30 62 32C43 34 34 43 32 62C30 43 21 34 2 32C21 30 30 21 32 2Z"
+        fill={color}
+        opacity="0.38"
+        transform="scale(1.06) translate(-1.8, -1.8)"
+      />
+      <path
+        d="M32 6C33.8 22.5 41.5 30.2 58 32C41.5 33.8 33.8 41.5 32 58C30.2 41.5 22.5 33.8 6 32C22.5 30.2 30.2 22.5 32 6Z"
+        fill={coreColor}
+      />
+    </svg>
+  );
+}
+
+const SSR_BURST_STARS = [
+  { pos: "-right-7 top-6", size: "h-14 w-14", color: "#67e8f9", core: "#ffffff", delay: "0.42s", dur: "1.05s" },
+  { pos: "-left-6 bottom-16", size: "h-11 w-11", color: "#fde047", core: "#fffbeb", delay: "0.58s", dur: "0.95s" },
+  { pos: "right-4 -top-6", size: "h-8 w-8", color: "#f9a8d4", core: "#ffffff", delay: "0.50s", dur: "0.85s" },
+];
+
+const REVEAL_SPARKLES = [
+  { style: { top: "-12px", left: "14%" }, size: "h-4 w-4", dur: "2.2s", delay: "0.2s" },
+  { style: { top: "10%", right: "-14px" }, size: "h-3.5 w-3.5", dur: "2.6s", delay: "0.4s" },
+  { style: { top: "32%", left: "-16px" }, size: "h-3.5 w-3.5", dur: "2.4s", delay: "0.65s" },
+  { style: { top: "52%", right: "-16px" }, size: "h-5 w-5", dur: "2.8s", delay: "0.3s" },
+  { style: { bottom: "26%", left: "-14px" }, size: "h-4 w-4", dur: "2.5s", delay: "0.85s" },
+  { style: { bottom: "14%", right: "-12px" }, size: "h-3.5 w-3.5", dur: "2.3s", delay: "0.5s" },
+];
+
+const SR_SPARKLES = [
+  { style: { top: "-10px", right: "18%" }, size: "h-3 w-3", dur: "2.6s", delay: "0.25s" },
+  { style: { top: "22%", left: "-12px" }, size: "h-3 w-3", dur: "2.8s", delay: "0.5s" },
+  { style: { top: "48%", right: "-12px" }, size: "h-3.5 w-3.5", dur: "2.4s", delay: "0.35s" },
+  { style: { bottom: "24%", left: "-10px" }, size: "h-2.5 w-2.5", dur: "2.9s", delay: "0.7s" },
+];
+
+function getMetallicEdgeGradient(rarity) {
+  if (rarity === "SSR") {
+    return "linear-gradient(180deg, #b45309 0%, #fde68a 24%, #fbcfe8 48%, #fef08a 72%, #b45309 100%)";
+  }
+  if (rarity === "SR") {
+    return "linear-gradient(180deg, #64748b 0%, #f1f5f9 26%, #d8b4fe 52%, #e2e8f0 76%, #475569 100%)";
+  }
+  return "linear-gradient(180deg, #475569 0%, #e0f2fe 30%, #ffffff 50%, #bae6fd 72%, #475569 100%)";
+}
+
+function FlipRevealCard({ card, isNew = false, onCardClick, onFlip }) {
   const [flipped, setFlipped] = useState(false);
   const [isLandscape, setIsLandscape] = useState(false);
   const isSSR = card.rarity === "SSR";
+  const isSR = card.rarity === "SR";
 
   function handleTap() {
     if (!flipped) {
       setFlipped(true);
+      if (onFlip) onFlip();
     } else if (onCardClick) {
       onCardClick(card);
     }
   }
 
   const showLandscapeSize = flipped && isLandscape;
+  const edgeGradient = getMetallicEdgeGradient(card.rarity);
+  const flipClass = flipped
+    ? isSSR
+      ? "flip-swing-ssr"
+      : isSR
+        ? "flip-swing-sr"
+        : "flip-swing-r"
+    : "";
+  const popDelay = isSSR ? "0.88s" : isSR ? "0.60s" : "0.40s";
+  const stampBase = isSSR ? 0.98 : isSR ? 0.68 : 0.48;
 
   return (
     <div className="relative flex flex-col items-center">
-      {/* SSR 翻牌後嘅柔和香檳金光暈（純 radial-gradient，唔用 blur/blend 避免黑底合成 Bug） */}
-      {flipped && isSSR ? (
+      {/* SSR/SR 翻牌後柔和氛圍光暈（純 radial-gradient，無 blur/filter 防黑底） */}
+      {flipped && (isSSR || isSR) ? (
         <div
           className="pointer-events-none absolute -inset-8 -z-10 rounded-full opacity-80"
           style={{
-            background:
-              "radial-gradient(circle, rgba(251,191,36,0.32) 0%, rgba(244,114,182,0.14) 45%, transparent 72%)",
+            background: isSSR
+              ? "radial-gradient(circle, rgba(251,191,36,0.34) 0%, rgba(244,114,182,0.12) 44%, transparent 72%)"
+              : "radial-gradient(circle, rgba(192,132,252,0.25) 0%, rgba(226,232,240,0.10) 45%, transparent 72%)",
           }}
         />
       ) : null}
 
       <div
-        className={`perspective-1200 transition-all duration-500 ${
+        className={`perspective-1200 relative transition-[width] duration-500 ${
           showLandscapeSize ? "w-72 sm:w-80" : "w-56 sm:w-64"
         }`}
       >
-        <div
-          className={`preserve-3d relative w-full ${
-            isSSR ? "flip-transition-ssr" : "flip-transition-normal"
-          } ${flipped ? "rotate-y-180" : ""}`}
-        >
-          {/* 卡背 */}
+        {/* 拍 1：SSR 爆發型大粒十字星芒（純 SVG，無 drop-shadow filter） */}
+        {flipped && isSSR ? (
+          <div className="pointer-events-none absolute inset-0 z-30">
+            {SSR_BURST_STARS.map((st, i) => (
+              <div
+                key={`burst-${i}`}
+                style={{
+                  "--burst-delay": st.delay,
+                  "--burst-dur": st.dur,
+                }}
+                className={`starburst-burst-anim absolute ${st.pos}`}
+              >
+                <StarburstSvg
+                  className={st.size}
+                  color={st.color}
+                  coreColor={st.core}
+                />
+              </div>
+            ))}
+          </div>
+        ) : null}
+
+        {/* SSR/SR 周邊輕量十字閃星 */}
+        {flipped && (isSSR || isSR) ? (
+          <div className="pointer-events-none absolute inset-0 z-20">
+            {(isSSR ? REVEAL_SPARKLES : SR_SPARKLES).map((sp, i) => (
+              <div
+                key={`tw-${i}`}
+                style={{
+                  ...sp.style,
+                  "--sparkle-dur": sp.dur,
+                  "--sparkle-delay": sp.delay,
+                }}
+                className="reveal-sparkle-star absolute"
+              >
+                <StarburstSvg
+                  className={sp.size}
+                  color={
+                    isSSR
+                      ? i % 2 === 0
+                        ? "#fde047"
+                        : "#f9a8d4"
+                      : "#d8b4fe"
+                  }
+                  coreColor={isSSR ? "#fffbeb" : "#f8fafc"}
+                />
+              </div>
+            ))}
+          </div>
+        ) : null}
+
+        {/* 拍 2：首次抽中彈出左上角 NEW 徽章 */}
+        {flipped && isNew ? (
           <div
+            style={{ "--pop-delay": popDelay }}
+            className="badge-pop-in pointer-events-none absolute -left-2.5 -top-2.5 z-40 rounded-full border-2 border-white bg-gradient-to-r from-rose-500 via-pink-500 to-amber-400 px-2.5 py-0.5 text-[10px] font-black tracking-widest text-white shadow-[0_4px_12px_rgba(244,63,94,0.55)] uppercase"
+          >
+            NEW
+          </div>
+        ) : null}
+
+        {/* 3D 翻轉主體＋左右金屬厚度側邊條 */}
+        <div className={`preserve-3d relative w-full ${flipClass}`}>
+          {/* 右側金屬厚度邊 */}
+          <div
+            aria-hidden="true"
+            style={{
+              left: "calc(100% - 2.5px)",
+              width: "5px",
+              top: "6px",
+              bottom: "6px",
+              transform: "rotateY(90deg)",
+              background: edgeGradient,
+            }}
+            className="pointer-events-none absolute"
+          />
+
+          {/* 左側金屬厚度邊 */}
+          <div
+            aria-hidden="true"
+            style={{
+              left: "-2.5px",
+              width: "5px",
+              top: "6px",
+              bottom: "6px",
+              transform: "rotateY(-90deg)",
+              background: edgeGradient,
+            }}
+            className="pointer-events-none absolute"
+          />
+
+          {/* 卡背（位於 Z = +2.5px） */}
+          <div
+            style={{ transform: "translateZ(2.5px)" }}
             className={`backface-hidden w-full ${
               showLandscapeSize ? "pointer-events-none absolute inset-0" : ""
             }`}
@@ -95,34 +249,76 @@ function FlipRevealCard({ card, onCardClick }) {
             <CardBackFace onClick={handleTap} />
           </div>
 
-          {/* 卡面（翻開後若是橫圖會自動貼合橫向比例，消除上下黑邊） */}
+          {/* 卡面（位於 Z = -2.5px，翻到 180deg 後正向面朝玩家） */}
           <div
-            className={`backface-hidden rotate-y-180 w-full ${
+            style={{ transform: "rotateY(180deg) translateZ(2.5px)" }}
+            className={`backface-hidden w-full ${
               showLandscapeSize ? "relative" : "absolute inset-0"
             }`}
           >
-            <CardFrame
-              card={card}
-              variant="full"
-              adaptiveAspect
-              onOrientationChange={setIsLandscape}
-              onClick={handleTap}
-              className="w-full"
-            />
+            <div className={flipped ? "card-idle-tilt-wrap" : ""}>
+              <div className={flipped ? "card-idle-tilt" : ""}>
+                <CardFrame
+                  card={card}
+                  variant="full"
+                  adaptiveAspect
+                  playRevealFlash={flipped && isSSR}
+                  onOrientationChange={setIsLandscape}
+                  onClick={handleTap}
+                  className="w-full"
+                />
+              </div>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* 翻開後顯示卡片名稱與 Level */}
-      <div className="mt-3 min-h-[24px] text-center">
+      {/* 拍 3：底部逐粒蓋印稀有度星級／皇冠＋卡片名稱 */}
+      <div className="mt-3 flex min-h-[42px] flex-col items-center gap-1.5 text-center">
         {flipped ? (
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-bold text-white">
-            <span className="text-amber-300">{getCardLevelLabel(card)}</span>
-            <span className="text-white/40">•</span>
-            <span>{card.name}</span>
-          </div>
+          <>
+            <div className="flex items-center justify-center gap-1">
+              {isSSR ? (
+                <>
+                  <Crown
+                    style={{ "--stamp-delay": `${stampBase.toFixed(2)}s` }}
+                    className="rarity-stamp-in h-4 w-4 fill-amber-300 text-amber-200"
+                  />
+                  {[0, 1, 2].map((i) => (
+                    <Star
+                      key={i}
+                      style={{
+                        "--stamp-delay": `${(stampBase + 0.1 + i * 0.09).toFixed(2)}s`,
+                      }}
+                      className="rarity-stamp-in h-3.5 w-3.5 fill-amber-300 text-amber-100"
+                    />
+                  ))}
+                </>
+              ) : isSR ? (
+                [0, 1].map((i) => (
+                  <Star
+                    key={i}
+                    style={{
+                      "--stamp-delay": `${(stampBase + i * 0.1).toFixed(2)}s`,
+                    }}
+                    className="rarity-stamp-in h-3.5 w-3.5 fill-violet-200 text-violet-100"
+                  />
+                ))
+              ) : (
+                <Star
+                  style={{ "--stamp-delay": `${stampBase.toFixed(2)}s` }}
+                  className="rarity-stamp-in h-3.5 w-3.5 fill-sky-200 text-sky-100"
+                />
+              )}
+            </div>
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-bold text-white">
+              <span className="text-amber-300">{getCardLevelLabel(card)}</span>
+              <span className="text-white/40">•</span>
+              <span>{card.name}</span>
+            </div>
+          </>
         ) : (
-          <span className="text-xs text-slate-300/80">
+          <span className="mt-1 text-xs text-slate-300/80">
             {isSSR ? "✨ 感應到強大光芒..." : "輕觸卡背揭曉小卡"}
           </span>
         )}
@@ -134,8 +330,10 @@ function FlipRevealCard({ card, onCardClick }) {
 export default function PackOpener({
   packSize = 1,
   drawnCards = [],
+  newFlags = [],
   onComplete,
   onInspectCard,
+  onRevealRarityChange,
 }) {
   // "selecting" -> "sealed" -> "tearing" -> "pulling" -> "cards"
   const [phase, setPhase] = useState("selecting");
@@ -143,6 +341,7 @@ export default function PackOpener({
   const [dragProgress, setDragProgress] = useState(0);
   const [pullOffset, setPullOffset] = useState(0);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [flippedIndices, setFlippedIndices] = useState({});
 
   const dragStartX = useRef(null);
   const pullStartY = useRef(null);
@@ -156,7 +355,24 @@ export default function PackOpener({
     setDragProgress(0);
     setPullOffset(0);
     setActiveIndex(0);
-  }, [drawnCards, packSize]);
+    setFlippedIndices({});
+    if (onRevealRarityChange) onRevealRarityChange(null);
+  }, [drawnCards, packSize, onRevealRarityChange]);
+
+  useEffect(() => {
+    if (!onRevealRarityChange) return;
+    if (phase === "cards" && flippedIndices[activeIndex]) {
+      onRevealRarityChange(drawnCards[activeIndex]?.rarity || null);
+    } else {
+      onRevealRarityChange(null);
+    }
+  }, [phase, activeIndex, flippedIndices, drawnCards, onRevealRarityChange]);
+
+  useEffect(() => {
+    return () => {
+      if (onRevealRarityChange) onRevealRarityChange(null);
+    };
+  }, [onRevealRarityChange]);
 
   function handleSelectPack() {
     setPhase("sealed");
@@ -492,14 +708,21 @@ export default function PackOpener({
         <div
           ref={carouselRef}
           onScroll={handleScroll}
-          className="no-scrollbar flex w-full snap-x snap-mandatory overflow-x-auto scroll-smooth py-3"
+          className="no-scrollbar flex w-full snap-x snap-mandatory overflow-x-auto scroll-smooth py-6"
         >
           {drawnCards.map((card, idx) => (
             <div
               key={`${card.id}-${idx}`}
               className="flex w-full shrink-0 snap-center justify-center px-4"
             >
-              <FlipRevealCard card={card} onCardClick={onInspectCard} />
+              <FlipRevealCard
+                card={card}
+                isNew={Boolean(newFlags[idx])}
+                onCardClick={onInspectCard}
+                onFlip={() =>
+                  setFlippedIndices((prev) => ({ ...prev, [idx]: true }))
+                }
+              />
             </div>
           ))}
         </div>
@@ -541,3 +764,4 @@ export default function PackOpener({
     </div>
   );
 }
+

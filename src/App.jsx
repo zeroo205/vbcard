@@ -25,9 +25,34 @@ const STAR_PARTICLES = [
   { top: "86%", left: "86%", size: "h-2 w-2", dur: "4.2s", delay: "1.1s" },
 ];
 
-function StageBackdrop() {
+function StageBackdrop({ revealRarity = null }) {
+  const isSSR = revealRarity === "SSR";
+  const isSR = revealRarity === "SR";
+
   return (
     <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-gradient-to-b from-[#090717] via-[#150e2e] to-[#0b1126]">
+      {/* 揭曉階段背景漸層平滑變色：SSR 暖金 */}
+      <div
+        className={`absolute inset-0 transition-opacity duration-700 ease-out ${
+          isSSR ? "opacity-100" : "opacity-0"
+        }`}
+        style={{
+          background:
+            "radial-gradient(circle at 50% 38%, rgba(251,191,36,0.22) 0%, transparent 62%), linear-gradient(180deg, #1b1207 0%, #34200a 48%, #140d18 100%)",
+        }}
+      />
+
+      {/* 揭曉階段背景漸層平滑變色：SR 銀紫 */}
+      <div
+        className={`absolute inset-0 transition-opacity duration-700 ease-out ${
+          isSR ? "opacity-100" : "opacity-0"
+        }`}
+        style={{
+          background:
+            "radial-gradient(circle at 50% 38%, rgba(192,132,252,0.2) 0%, rgba(226,232,240,0.08) 38%, transparent 66%), linear-gradient(180deg, #141224 0%, #2a1d47 48%, #16182c 100%)",
+        }}
+      />
+
       <div className="stage-glow-float absolute -left-24 -top-24 h-80 w-80 rounded-full bg-fuchsia-500/20 blur-[95px]" />
       <div
         className="stage-glow-float absolute -right-24 top-1/4 h-96 w-96 rounded-full bg-indigo-500/20 blur-[110px]"
@@ -64,7 +89,8 @@ export default function App() {
 
   const [tab, setTab] = useState("draw"); // "draw" | "album"
   const [confirmedCheckin, setConfirmedCheckin] = useState(false);
-  const [packResult, setPackResult] = useState(null); // { packSize, drawnCards, key }
+  const [packResult, setPackResult] = useState(null); // { packSize, drawnCards, newFlags, key }
+  const [revealRarity, setRevealRarity] = useState(null);
   const [lightboxCard, setLightboxCard] = useState(null);
   const [devPackSize, setDevPackSize] = useState("random"); // "random" | 1 | 2 | 3
 
@@ -217,9 +243,17 @@ export default function App() {
             ? [data.drawnCard]
             : [];
 
+      const seenInPack = new Set();
+      const newFlags = drawnCards.map((c) => {
+        const isFirst = !(cardsMap[c.id] > 0) && !seenInPack.has(c.id);
+        seenInPack.add(c.id);
+        return isFirst;
+      });
+
       setPackResult({
         packSize: data.packSize || drawnCards.length || 1,
         drawnCards,
+        newFlags,
         key: Date.now(),
       });
       setUserState(data.user);
@@ -255,7 +289,18 @@ export default function App() {
       const cards = [pickByRarity("R"), pickByRarity("SR"), pickByRarity("SSR")].filter(
         Boolean
       );
-      setPackResult({ packSize: cards.length, drawnCards: cards, key: Date.now() });
+      const seenInPack = new Set();
+      const newFlags = cards.map((c) => {
+        const isFirst = !(cardsMap[c.id] > 0) && !seenInPack.has(c.id);
+        seenInPack.add(c.id);
+        return isFirst;
+      });
+      setPackResult({
+        packSize: cards.length,
+        drawnCards: cards,
+        newFlags,
+        key: Date.now(),
+      });
       setCardsMap((prev) => {
         const next = { ...prev };
         for (const c of cards) {
@@ -268,7 +313,13 @@ export default function App() {
 
     const card = pickByRarity(mode);
     if (card) {
-      setPackResult({ packSize: 1, drawnCards: [card], key: Date.now() });
+      const isFirst = !(cardsMap[card.id] > 0);
+      setPackResult({
+        packSize: 1,
+        drawnCards: [card],
+        newFlags: [isFirst],
+        key: Date.now(),
+      });
       setCardsMap((prev) => ({ ...prev, [card.id]: (prev[card.id] || 0) + 1 }));
     }
   }
@@ -371,7 +422,9 @@ export default function App() {
 
   return (
     <div className="relative mx-auto flex min-h-screen max-w-xl flex-col px-3.5 pb-12 pt-3.5 sm:px-4">
-      <StageBackdrop />
+      <StageBackdrop
+        revealRarity={tab === "draw" && packResult ? revealRarity : null}
+      />
 
       {/* Glassmorphism Top Bar：抽卡與集卡本圖示移至登出掣左邊 */}
       <header className="mb-3.5 flex items-center justify-between gap-2 rounded-2xl border border-white/15 bg-white/[0.07] px-3 py-2 shadow-[0_8px_28px_rgba(0,0,0,0.35)] backdrop-blur-xl">
@@ -550,8 +603,10 @@ export default function App() {
               key={packResult.key}
               packSize={packResult.packSize}
               drawnCards={packResult.drawnCards}
+              newFlags={packResult.newFlags || []}
               onComplete={() => setPackResult(null)}
               onInspectCard={(card) => setLightboxCard(card)}
+              onRevealRarityChange={setRevealRarity}
             />
           ) : (
             <div className="mt-10 flex flex-col items-center text-center text-xs text-slate-300/70">

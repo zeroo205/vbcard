@@ -14,6 +14,7 @@ export default function CardFrame({
   variant = "thumb",
   fitMode = "cover",
   adaptiveAspect = false,
+  playRevealFlash = false,
   onOrientationChange,
   onClick,
   className = "",
@@ -28,7 +29,17 @@ export default function CardFrame({
   const [imgError, setImgError] = useState(false);
   const [overlayError, setOverlayError] = useState(false);
   const [naturalRatio, setNaturalRatio] = useState(null);
+<<<<<<< HEAD
   const [tilt, setTilt] = useState({ rx: 0, ry: 0, active: false });
+=======
+  const [tilt, setTilt] = useState({
+    rx: 0,
+    ry: 0,
+    fx: 38,
+    fy: 30,
+    active: false,
+  });
+>>>>>>> ef2d422 (Change Card Animation)
 
   useEffect(() => {
     setImgSrc(primary);
@@ -39,25 +50,44 @@ export default function CardFrame({
   const frameCfg = RARITY_FRAME_CONFIG[card.rarity] || RARITY_FRAME_CONFIG.R;
   const levelLabel = getCardLevelLabel(card);
   const isSSR = card.rarity === "SSR";
+<<<<<<< HEAD
   const isSR = card.rarity === "SR";
   const enableTilt = !locked && !compact;
+=======
+  const enableTilt = !locked && !compact;
+  const showSSRFoil = isSSR && !locked && !compact;
+>>>>>>> ef2d422 (Change Card Animation)
 
   function handlePointerMove(e) {
     if (!enableTilt || e.pointerType === "touch") return;
     const rect = e.currentTarget.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
+<<<<<<< HEAD
     const px = (e.clientX - rect.left) / rect.width - 0.5;
     const py = (e.clientY - rect.top) / rect.height - 0.5;
     setTilt({
       rx: Number((-py * 11).toFixed(2)),
       ry: Number((px * 11).toFixed(2)),
+=======
+    const px = (e.clientX - rect.left) / rect.width;
+    const py = (e.clientY - rect.top) / rect.height;
+    setTilt({
+      rx: Number((-(py - 0.5) * 7.5).toFixed(2)),
+      ry: Number(((px - 0.5) * 7.5).toFixed(2)),
+      fx: Number((px * 100).toFixed(1)),
+      fy: Number((py * 100).toFixed(1)),
+>>>>>>> ef2d422 (Change Card Animation)
       active: true,
     });
   }
 
   function handlePointerLeave() {
     if (!enableTilt) return;
+<<<<<<< HEAD
     setTilt({ rx: 0, ry: 0, active: false });
+=======
+    setTilt({ rx: 0, ry: 0, fx: 38, fy: 30, active: false });
+>>>>>>> ef2d422 (Change Card Animation)
   }
 
   function handleImageError() {
@@ -88,18 +118,33 @@ export default function CardFrame({
       style={
         enableTilt
           ? {
+<<<<<<< HEAD
               transform: `perspective(900px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
               transition: tilt.active
                 ? "transform 90ms ease-out"
                 : "transform 360ms cubic-bezier(0.22, 1, 0.36, 1)",
+=======
+              transform: `perspective(1400px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
+              transition: tilt.active
+                ? "transform 110ms ease-out"
+                : "transform 420ms cubic-bezier(0.22, 1, 0.36, 1)",
+              "--foil-x": `${tilt.fx}%`,
+              "--foil-y": `${tilt.fy}%`,
+              "--foil-op": tilt.active ? 0.85 : 0.42,
+>>>>>>> ef2d422 (Change Card Animation)
             }
           : undefined
       }
       className={`group relative select-none ${
+<<<<<<< HEAD
         enableTilt ? "" : "transition-transform duration-300"
       } ${
         compact ? "rounded-[6px] p-[2px]" : "rounded-[8px] p-[3.5px]"
       } ${locked ? "opacity-75" : enableTilt ? "" : "hover:-translate-y-0.5"} ${
+=======
+        compact ? "rounded-[6px] p-[2px]" : "rounded-[8px] p-[3.5px]"
+      } ${locked ? "opacity-75" : ""} ${
+>>>>>>> ef2d422 (Change Card Animation)
         onClick ? "cursor-pointer" : ""
       } ${frameCfg.frameClass} ${className}`}
     >
@@ -113,7 +158,11 @@ export default function CardFrame({
           adaptiveAspect && naturalRatio ? "" : "aspect-[3/4]"
         } ${
           compact ? "rounded-[4px]" : "rounded-[5px]"
+<<<<<<< HEAD
         } ${isSSR && !locked ? "ssr-holo-sweep" : isSR && !locked ? "sr-holo-sweep" : ""} ring-1 ring-inset ring-white/30`}
+=======
+        } ring-1 ring-inset ring-white/30`}
+>>>>>>> ef2d422 (Change Card Animation)
       >
         {!imgError ? (
           <img
@@ -129,14 +178,14 @@ export default function CardFrame({
               }
             }}
             onError={handleImageError}
-            className={`h-full w-full transition-transform duration-500 ${
+            className={`h-full w-full ${
               fitMode === "contain" && !adaptiveAspect
                 ? "object-contain bg-slate-950"
                 : "object-cover"
             } ${
               locked
                 ? "scale-110 blur-md grayscale brightness-[0.26] contrast-125"
-                : "group-hover:scale-[1.03]"
+                : ""
             }`}
             loading="lazy"
           />
@@ -145,6 +194,24 @@ export default function CardFrame({
             <span className="font-semibold text-slate-200">{card.name}</span>
           </div>
         )}
+
+        {/* SSR 自然珍珠光感反光層（無彩虹粗條，跟傾角微移，SR 不加亮面） */}
+        {showSSRFoil ? (
+          <>
+            <div className="ssr-prism-grain pointer-events-none absolute inset-0" />
+            <div className="ssr-pearl-sheen pointer-events-none absolute inset-0" />
+            <div
+              className={`pointer-events-none absolute inset-0 transition-opacity duration-300 ${
+                tilt.active ? "opacity-0" : "opacity-100"
+              }`}
+            >
+              <div className="ssr-pearl-ambient absolute inset-0" />
+            </div>
+            {playRevealFlash ? (
+              <div className="ssr-reveal-flash pointer-events-none absolute inset-0" />
+            ) : null}
+          </>
+        ) : null}
 
         {/* 未抽到（Locked）深色遮罩與中央鎖頭圖示 */}
         {locked ? (
@@ -169,8 +236,7 @@ export default function CardFrame({
           />
         ) : null}
 
-        {/* 光澤與底部文字對比漸層 */}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/15 via-transparent to-transparent opacity-60" />
+        {/* 底部文字對比漸層（SR 保留乾淨無亮面） */}
         <div
           className={`pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent ${
             compact ? "h-10" : "h-20"
