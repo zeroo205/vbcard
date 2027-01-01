@@ -15,21 +15,139 @@ import {
 } from "lucide-react";
 import {
   CARD_BACK_IMAGE,
+  getCardImageSources,
   getCardLevelLabel,
+  LANDSCAPE_RATIO_THRESHOLD,
   PACK_ASSETS,
+  PACK_LAYER_ASSETS,
 } from "../config/cardAssets.js";
 import CardFrame from "./CardFrame.jsx";
 
 // 統一盲包外觀（旋轉揀包一律相同外觀，保持盲包驚喜）
 const BLIND_PACK_STYLE = PACK_ASSETS[1];
 
-// 卡包分層視覺素材（放置於 public/assets/packs/）
-const PACK_LAYER_ASSETS = {
-  topStrip: "/assets/packs/pack-top-strip.jpg",
-  centerSeam: "/assets/packs/pack-center-seam.jpg",
-  bodyFoil: "/assets/packs/pack-body-foil.jpg",
-  lightRays: "/assets/packs/pack-light-rays.png",
-};
+// 全域圖片預載與解碼快取（保留 Image 參考，避免瀏覽器提前清走已解碼點陣圖）
+const MAX_CACHED_CARD_IMAGES = 60;
+const pinnedImageCache = new Map();
+const cardImageCache = new Map();
+const preloadPromiseCache = new Map();
+
+function getCardFullImageSources(card) {
+  if (!card || typeof card !== "object") {
+    return { primary: "", fallback: "" };
+  }
+  const derived = getCardImageSources(card.image, "full");
+  return {
+    primary: card.fullUrl || derived.primary,
+    fallback: derived.fallback,
+  };
+}
+
+function setCardCacheEntry(url, img) {
+  if (cardImageCache.has(url)) {
+    cardImageCache.delete(url);
+  }
+  cardImageCache.set(url, img);
+  while (cardImageCache.size > MAX_CACHED_CARD_IMAGES) {
+    const oldestKey = cardImageCache.keys().next().value;
+    if (!oldestKey) break;
+    cardImageCache.delete(oldestKey);
+  }
+}
+
+function preloadAndDecodeImage(url, { pin = false } = {}) {
+  if (!url || typeof window === "undefined") return Promise.resolve();
+  if (pinnedImageCache.has(url)) {
+    return Promise.resolve(pinnedImageCache.get(url));
+  }
+  if (cardImageCache.has(url)) {
+    const cached = cardImageCache.get(url);
+    if (pin) {
+      cardImageCache.delete(url);
+      pinnedImageCache.set(url, cached);
+    }
+    return Promise.resolve(cached);
+  }
+  if (preloadPromiseCache.has(url)) {
+    const pending = preloadPromiseCache.get(url);
+    if (pin) {
+      return pending.then((img) => {
+        if (img) {
+          cardImageCache.delete(url);
+          pinnedImageCache.set(url, img);
+        }
+        return img;
+      });
+    }
+    return pending;
+  }
+
+  const promise = new Promise((resolve) => {
+    const img = new Image();
+    img.decoding = "async";
+    let settled = false;
+
+    const finish = (ok) => {
+      if (settled) return;
+      settled = true;
+      preloadPromiseCache.delete(url);
+      if (ok) {
+        if (pin) {
+          pinnedImageCache.set(url, img);
+        } else {
+          setCardCacheEntry(url, img);
+        }
+      }
+      resolve(ok ? img : undefined);
+    };
+
+    const triggerDecode = () => {
+      if (typeof img.decode === "function") {
+        img
+          .decode()
+          .then(() => finish(true))
+          .catch(() => finish(img.naturalWidth > 0));
+      } else {
+        finish(img.naturalWidth > 0);
+      }
+    };
+
+    img.onload = triggerDecode;
+    img.onerror = () => finish(false);
+    img.src = url;
+
+    if (img.complete) {
+      if (img.naturalWidth > 0) {
+        triggerDecode();
+      } else {
+        finish(false);
+      }
+    }
+  });
+
+  preloadPromiseCache.set(url, promise);
+  return promise;
+}
+
+async function preloadCardFullImage(card) {
+  const { primary, fallback } = getCardFullImageSources(card);
+  if (!primary) return undefined;
+  const loaded = await preloadAndDecodeImage(primary);
+  if (!loaded && fallback && fallback !== primary) {
+    return preloadAndDecodeImage(fallback);
+  }
+  return loaded;
+}
+
+function scheduleIdleTask(cb) {
+  if (typeof window === "undefined") return () => {};
+  if (typeof window.requestIdleCallback === "function") {
+    const id = window.requestIdleCallback(cb, { timeout: 250 });
+    return () => window.cancelIdleCallback?.(id);
+  }
+  const id = window.setTimeout(cb, 48);
+  return () => window.clearTimeout(id);
+}
 
 const PACK_COUNT = 6;
 const STEP_DEG = 360 / PACK_COUNT; // 60°
@@ -107,6 +225,7 @@ const SR_SPARKLES = [
 ];
 
 // 純函式計算 3D 旋轉卡包每一格位置，確保首幀 render 已經喺正確位置（零閃現大卡包）
+// 改用 GPU transform / opacity 驅動反光與遮罩，避免拖曳時重繪 background-position / background-color
 function getCarouselSlotLayout(slotIdx, degOffset, radius) {
   const relDeg = slotIdx * STEP_DEG + degOffset;
   const normDeg = (((relDeg + 180) % 360) + 360) % 360 - 180;
@@ -119,7 +238,7 @@ function getCarouselSlotLayout(slotIdx, degOffset, radius) {
   const ry = -Math.sin(rad) * 26;
   const depthNorm = (Math.cos(rad) + 1) / 2; // 1 = front, 0 = back
   const zIndex = Math.round(depthNorm * 100);
-  const bgPosX = 50 - Math.sin(rad) * 46;
+  const foilShiftPct = Math.sin(rad) * 46 * (14 / 24);
   const veilAlpha = Math.min(0.76, (1 - depthNorm) * 0.85) * 0.8;
   const isHidden = depthNorm < 0.08;
 
@@ -131,8 +250,8 @@ function getCarouselSlotLayout(slotIdx, degOffset, radius) {
     opacity: "1",
     visibility: isHidden ? "hidden" : "visible",
     zIndex: String(zIndex),
-    foilBgPosition: `${bgPosX.toFixed(1)}% 0%`,
-    veilBackground: `rgba(2, 6, 23, ${veilAlpha.toFixed(3)})`,
+    foilTransform: `translate3d(${foilShiftPct.toFixed(2)}%, 0, 0)`,
+    veilOpacity: veilAlpha.toFixed(3),
   };
 }
 
@@ -169,43 +288,16 @@ function formatOffsetTransform(o) {
   return `translate3d(${o.x.toFixed(1)}px, ${o.y.toFixed(1)}px, 0) scale(${o.scale.toFixed(4)}) rotate(${o.rot.toFixed(2)}deg)`;
 }
 
-function getImageMetricsFromEl(containerEl) {
-  if (!containerEl) return null;
-  const imgs = Array.from(containerEl.querySelectorAll("img"));
-  let bestImg = null;
-  let bestArea = 0;
-  for (const img of imgs) {
-    if (
-      img.complete &&
-      img.naturalWidth > 0 &&
-      img.naturalHeight > 0 &&
-      Math.max(img.naturalWidth, img.naturalHeight) >= 120
-    ) {
-      const area = img.naturalWidth * img.naturalHeight;
-      if (area > bestArea) {
-        bestArea = area;
-        bestImg = img;
-      }
-    }
-  }
-  if (!bestImg) return null;
-  const ratio = bestImg.naturalWidth / bestImg.naturalHeight;
-  return {
-    isLandscape: ratio > 1.02,
-    ratio,
-  };
-}
-
 function getCardDisplayWidth(metrics, isWide) {
   const ratio = metrics?.ratio;
   const isLandscape = Boolean(metrics?.isLandscape);
   if (typeof ratio === "number" && Number.isFinite(ratio) && ratio > 0) {
-    if (isLandscape || ratio > 1.05) {
+    if (isLandscape || ratio > LANDSCAPE_RATIO_THRESHOLD) {
       const maxW = isWide ? 320 : 288;
       const maxH = isWide ? 328 : 288;
       return Math.max(200, Math.min(maxW, Math.round(maxH * ratio)));
     }
-    if (ratio >= 0.92 && ratio <= 1.05) {
+    if (ratio >= 0.92 && ratio <= LANDSCAPE_RATIO_THRESHOLD) {
       return isWide ? 268 : 236;
     }
     const maxW = isWide ? 256 : 224;
@@ -219,9 +311,12 @@ function getCardDisplayWidth(metrics, isWide) {
 function CardBackFace({
   showSSRHint = false,
   showLabel = true,
+  hasImgError = false,
+  onImgError,
   className = "",
 }) {
-  const [backImgErr, setBackImgErr] = useState(false);
+  const [localErr, setLocalErr] = useState(false);
+  const backImgFailed = hasImgError || localErr || !CARD_BACK_IMAGE;
 
   return (
     <div
@@ -230,12 +325,17 @@ function CardBackFace({
         : "border-white/95 shadow-[0_14px_30px_rgba(0,0,0,0.5)]"
         } ${className}`}
     >
-      {!backImgErr && CARD_BACK_IMAGE ? (
+      {!backImgFailed ? (
         <img
           src={CARD_BACK_IMAGE}
           alt="小卡背面"
           draggable={false}
-          onError={() => setBackImgErr(true)}
+          loading="eager"
+          decoding="async"
+          onError={() => {
+            setLocalErr(true);
+            onImgError?.();
+          }}
           className="absolute inset-0 h-full w-full object-cover"
         />
       ) : null}
@@ -258,11 +358,11 @@ function CardBackFace({
         </div>
         {showLabel ? (
           <>
-            <div className="mt-4 text-xs font-black tracking-widest text-white uppercase drop-shadow">
+            <div className="mt-4 text-xs font-black tracking-widest text-white uppercase [text-shadow:0_1px_2px_rgba(0,0,0,0.75)]">
               Photo Card
             </div>
             <div
-              className={`mt-1 text-[11px] font-bold drop-shadow ${showSSRHint ? "text-amber-200" : "text-pink-100/90"
+              className={`mt-1 text-[11px] font-bold [text-shadow:0_1px_2px_rgba(0,0,0,0.75)] ${showSSRHint ? "text-amber-200" : "text-pink-100/90"
                 }`}
             >
               {showSSRHint ? "✨ 透出淡淡金光..." : "輕觸翻開揭曉"}
@@ -318,6 +418,7 @@ function PackTopStrip({
           alt=""
           draggable={false}
           loading="eager"
+          decoding="async"
           onError={onTopStripErr}
           className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
         />
@@ -339,7 +440,7 @@ function PackTopStrip({
 
       <div className="relative z-20 flex flex-1 items-center justify-center text-[10px] font-black tracking-widest text-white uppercase">
         {showTearHint ? (
-          <span className="rounded-full bg-slate-950/70 px-2.5 py-0.5 shadow-sm drop-shadow-[0_1px_2px_rgba(0,0,0,0.75)]">
+          <span className="rounded-full bg-slate-950/70 px-2.5 py-0.5 shadow-sm [text-shadow:0_1px_2px_rgba(0,0,0,0.75)]">
             ✂ 沿虛線滑開卡包
           </span>
         ) : null}
@@ -378,24 +479,28 @@ function PackTearBackGlow({
           <div className="ssr-pack-aura absolute -inset-10 rounded-full" />
         ) : null}
 
-        {isTearing ? (
-          <div className="pointer-events-none absolute inset-x-0 top-11 h-0 overflow-visible sm:top-12">
+        <div className="pointer-events-none absolute inset-x-0 top-11 h-0 overflow-visible sm:top-12">
+          {isTearing ? (
             <div
               className={`pack-natural-wash absolute left-1/2 -ml-[230px] -top-[195px] h-[360px] w-[460px] ${showSSR ? "pack-natural-wash-ssr" : ""
                 }`}
             />
-            {!lightRaysErr ? (
-              <img
-                src={PACK_LAYER_ASSETS.lightRays}
-                alt=""
-                draggable={false}
-                onError={onLightRaysErr}
-                className={`pack-rays-fan pointer-events-none absolute bottom-[-54px] left-1/2 h-[260px] w-[162%] max-w-none -translate-x-1/2 select-none object-fill sm:bottom-[-64px] sm:h-[300px] ${showSSR ? "pack-rays-fan-ssr" : ""
-                  }`}
-              />
-            ) : null}
-          </div>
-        ) : null}
+          ) : null}
+          {!lightRaysErr ? (
+            <img
+              src={PACK_LAYER_ASSETS.lightRays}
+              alt=""
+              draggable={false}
+              loading="eager"
+              decoding="async"
+              onError={onLightRaysErr}
+              className={`pack-rays-fan pointer-events-none absolute bottom-[-54px] left-1/2 h-[260px] w-[162%] max-w-none select-none object-fill sm:bottom-[-64px] sm:h-[300px] ${isTearing
+                ? `pack-rays-fan-anim ${showSSR ? "pack-rays-fan-ssr" : ""}`
+                : "opacity-0"
+                }`}
+            />
+          ) : null}
+        </div>
       </div>
     </div>
   );
@@ -471,8 +576,8 @@ function FoilPackVisual({
   isTearing = false,
   isDropping = false,
   showCenterFoil = false,
-  initialFoilBgPosition = "50% 0%",
-  initialVeilBackground = "rgba(2, 6, 23, 0)",
+  initialFoilTransform = "translate3d(0%, 0, 0)",
+  initialVeilOpacity = "0",
   foilRef,
   veilRef,
   tearBarRef,
@@ -482,7 +587,7 @@ function FoilPackVisual({
   const crimpBg =
     "repeating-linear-gradient(90deg, rgba(255,255,255,0.48) 0px, rgba(255,255,255,0.48) 2px, rgba(0,0,0,0.22) 2px, rgba(0,0,0,0.22) 5px)";
 
-  const bodyCoverSrc = BLIND_PACK_STYLE.coverImage || PACK_LAYER_ASSETS.bodyFoil;
+  const bodyCoverSrc = BLIND_PACK_STYLE.coverImage;
   const bodyImgFailed = Boolean(imgErrs.bodyFoil) || !bodyCoverSrc;
   const borderClass = showSSR
     ? "border-amber-200/95 ssr-pack-glow"
@@ -568,6 +673,7 @@ function FoilPackVisual({
             alt="卡包"
             draggable={false}
             loading="eager"
+            decoding="async"
             onError={() => onAssetError?.("bodyFoil")}
             className="absolute inset-0 h-full w-full object-cover object-center"
           />
@@ -583,6 +689,7 @@ function FoilPackVisual({
               alt=""
               draggable={false}
               loading="eager"
+              decoding="async"
               onError={() => onAssetError?.("centerSeam")}
               className="h-full w-full object-cover object-center"
             />
@@ -640,17 +747,22 @@ function FoilPackVisual({
           </div>
         ) : (
           <div
-            ref={foilRef}
             aria-hidden="true"
-            style={{
-              backgroundImage:
-                "linear-gradient(112deg, transparent 36%, rgba(255,255,255,0.034) 44%, rgba(255,255,255,0.168) 50%, rgba(212,240,255,0.067) 55%, transparent 64%)",
-              backgroundSize: "240% 100%",
-              backgroundRepeat: "no-repeat",
-              backgroundPosition: initialFoilBgPosition,
-            }}
-            className="pointer-events-none absolute inset-0 z-10"
-          />
+            className="pointer-events-none absolute inset-0 z-10 overflow-hidden"
+          >
+            <div
+              ref={foilRef}
+              aria-hidden="true"
+              style={{
+                width: "240%",
+                left: "-70%",
+                backgroundImage:
+                  "linear-gradient(112deg, transparent 36%, rgba(255,255,255,0.034) 44%, rgba(255,255,255,0.168) 50%, rgba(212,240,255,0.067) 55%, transparent 64%)",
+                transform: initialFoilTransform,
+              }}
+              className="pointer-events-none absolute inset-y-0"
+            />
+          </div>
         )}
 
         <div className="flex-1" />
@@ -679,7 +791,10 @@ function FoilPackVisual({
         <div
           ref={veilRef}
           aria-hidden="true"
-          style={{ backgroundColor: initialVeilBackground }}
+          style={{
+            backgroundColor: "rgb(2, 6, 23)",
+            opacity: initialVeilOpacity,
+          }}
           className="pointer-events-none absolute inset-0 z-50 rounded-[4px]"
         />
       ) : null}
@@ -702,8 +817,10 @@ function FlipRevealCard({
   exitRightOffset = REVEAL_EXIT_RIGHT,
   isBrowsing = false,
   swipeActionsRef = null,
-  onCardClick,
+  cardBackErr = false,
+  onCardBackErr,
   onFlip,
+  onInspectCard = null,
   onMetricsChange,
   onDismissNext,
 }) {
@@ -711,7 +828,6 @@ function FlipRevealCard({
   const [detectedMetrics, setDetectedMetrics] = useState(initialMetrics);
 
   const cardWrapRef = useRef(null);
-  const cardFrameBoxRef = useRef(null);
   const dragDirRef = useRef(null);
   const pointerStateRef = useRef({
     active: false,
@@ -732,9 +848,6 @@ function FlipRevealCard({
   const isSSR = card.rarity === "SSR";
   const isSR = card.rarity === "SR";
   const resolvedMetrics = useMemo(() => {
-    const isLandscape =
-      Boolean(initialMetrics?.isLandscape) ||
-      Boolean(detectedMetrics?.isLandscape);
     const ratio =
       (typeof detectedMetrics?.ratio === "number" && detectedMetrics.ratio > 0
         ? detectedMetrics.ratio
@@ -742,8 +855,13 @@ function FlipRevealCard({
       (typeof initialMetrics?.ratio === "number" && initialMetrics.ratio > 0
         ? initialMetrics.ratio
         : null);
+    const isLandscape =
+      ratio !== null
+        ? ratio > LANDSCAPE_RATIO_THRESHOLD
+        : Boolean(initialMetrics?.isLandscape) ||
+          Boolean(detectedMetrics?.isLandscape);
     if (!isLandscape && ratio === null) return null;
-    return { isLandscape: isLandscape || (ratio !== null && ratio > 1.02), ratio };
+    return { isLandscape, ratio };
   }, [initialMetrics, detectedMetrics]);
   const cardDisplayWidth = flipped
     ? getCardDisplayWidth(resolvedMetrics, isWide)
@@ -758,6 +876,13 @@ function FlipRevealCard({
           ? "flip-swing-sr"
           : "flip-swing-r"
       : "";
+  const idleDelay = skipRevealAnim
+    ? "0s"
+    : isSSR
+      ? "0.86s"
+      : isSR
+        ? "0.64s"
+        : "0.48s";
   const popDelay = skipRevealAnim
     ? "0s"
     : isSSR
@@ -782,12 +907,16 @@ function FlipRevealCard({
   const reportMetrics = useCallback((isLand, ratio = null) => {
     const hasValidRatio =
       typeof ratio === "number" && Number.isFinite(ratio) && ratio > 0;
-    const nextIsLand =
-      Boolean(isLand) || (hasValidRatio && ratio > 1.02);
+    const nextIsLand = hasValidRatio
+      ? ratio > LANDSCAPE_RATIO_THRESHOLD
+      : Boolean(isLand);
 
     setDetectedMetrics((prev) => {
-      const lockedIsLand = Boolean(prev?.isLandscape) || nextIsLand;
       const resolvedRatio = hasValidRatio ? ratio : prev?.ratio ?? null;
+      const lockedIsLand =
+        resolvedRatio !== null
+          ? resolvedRatio > LANDSCAPE_RATIO_THRESHOLD
+          : Boolean(prev?.isLandscape) || nextIsLand;
       if (
         prev &&
         prev.isLandscape === lockedIsLand &&
@@ -803,38 +932,9 @@ function FlipRevealCard({
     }
   }, []);
 
-  useLayoutEffect(() => {
-    const metrics = getImageMetricsFromEl(cardFrameBoxRef.current);
-    if (metrics) {
-      reportMetrics(metrics.isLandscape, metrics.ratio);
-    }
-  }, [card.id, reportMetrics]);
-
   const handleCardOrientation = useCallback(
-    (isLand) => {
-      const metrics = getImageMetricsFromEl(cardFrameBoxRef.current);
-      if (metrics) {
-        reportMetrics(metrics.isLandscape || Boolean(isLand), metrics.ratio);
-      } else {
-        reportMetrics(Boolean(isLand), null);
-      }
-    },
-    [reportMetrics]
-  );
-
-  const handleImgLoadCapture = useCallback(
-    (e) => {
-      const img = e.target;
-      if (
-        img &&
-        img.tagName === "IMG" &&
-        img.naturalWidth > 0 &&
-        img.naturalHeight > 0 &&
-        Math.max(img.naturalWidth, img.naturalHeight) >= 120
-      ) {
-        const ratio = img.naturalWidth / img.naturalHeight;
-        reportMetrics(ratio > 1.02, ratio);
-      }
+    (isLand, ratio = null) => {
+      reportMetrics(Boolean(isLand), ratio);
     },
     [reportMetrics]
   );
@@ -1112,6 +1212,8 @@ function FlipRevealCard({
     resetSideCards(true);
   }
 
+  const canInspect = flipped && Boolean(onInspectCard);
+
   function handleCardClick() {
     if (transitioningRef.current) return;
     if (suppressClickRef.current) {
@@ -1121,10 +1223,20 @@ function FlipRevealCard({
     if (!flipped) {
       setFlipped(true);
       if (onFlip) onFlip();
-    } else if (onCardClick) {
-      onCardClick(card);
+      return;
+    }
+    if (onInspectCard) {
+      onInspectCard(card);
     }
   }
+
+  const hitCursorClass = !flipped
+    ? "cursor-pointer"
+    : canGoNext
+      ? "cursor-grab active:cursor-grabbing"
+      : canInspect
+        ? "cursor-pointer"
+        : "cursor-default";
 
   return (
     <div
@@ -1138,21 +1250,27 @@ function FlipRevealCard({
     >
       <div
         data-card-hit="true"
-        role="button"
-        tabIndex={0}
-        onClick={handleCardClick}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            handleCardClick();
-          }
-        }}
+        role={!flipped || canInspect ? "button" : undefined}
+        tabIndex={!flipped || canInspect ? 0 : undefined}
+        aria-label={
+          !flipped ? "翻開小卡" : canInspect ? "放大預覽小卡" : undefined
+        }
+        onClick={!flipped || canInspect ? handleCardClick : undefined}
+        onKeyDown={
+          !flipped || canInspect
+            ? (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                handleCardClick();
+              }
+            }
+            : undefined
+        }
         style={{
           ...(cardDisplayWidth ? { width: `${cardDisplayWidth}px` } : {}),
           WebkitTapHighlightColor: "transparent",
         }}
-        className={`perspective-1200 relative z-10 cursor-pointer ${skipRevealAnim ? "" : "transition-[width] duration-500 "
-          }${cardDisplayWidth ? "" : "w-56 sm:w-64"}`}
+        className={`perspective-1200 relative z-10 ${hitCursorClass} ${cardDisplayWidth ? "" : "w-56 sm:w-64"}`}
       >
         {!flipped && isSSR ? (
           <div
@@ -1265,22 +1383,34 @@ function FlipRevealCard({
           />
 
           <div
-            style={{ transform: "translateZ(2.5px)" }}
+            style={{
+              transform: "translate3d(0, 0, 2.5px)",
+              willChange: "transform",
+            }}
             className={`backface-hidden w-full ${flipped ? "pointer-events-none absolute inset-0" : ""
               }`}
           >
-            <CardBackFace showSSRHint={isSSR} showLabel />
+            <CardBackFace
+              showSSRHint={isSSR}
+              showLabel
+              hasImgError={cardBackErr}
+              onImgError={onCardBackErr}
+            />
           </div>
 
           <div
-            ref={cardFrameBoxRef}
-            onLoadCapture={handleImgLoadCapture}
-            style={{ transform: "rotateY(180deg) translateZ(2.5px)" }}
+            style={{
+              transform: "rotateY(180deg) translate3d(0, 0, 2.5px)",
+              willChange: "transform",
+            }}
             className={`backface-hidden w-full ${flipped ? "relative" : "absolute inset-0"
               }`}
           >
             <div className={flipped ? "card-idle-tilt-wrap" : ""}>
-              <div className={flipped ? "card-idle-tilt" : ""}>
+              <div
+                style={flipped ? { "--idle-delay": idleDelay } : undefined}
+                className={flipped ? "card-idle-tilt" : ""}
+              >
                 <CardFrame
                   card={card}
                   variant="full"
@@ -1303,9 +1433,8 @@ export default function PackOpener({
   packSize = 1,
   drawnCards = [],
   newFlags = [],
-  drawKey = null,
   onComplete,
-  onInspectCard,
+  onInspectCard = null,
   onRevealRarityChange,
 }) {
   const [phase, setPhase] = useState("selecting");
@@ -1325,6 +1454,8 @@ export default function PackOpener({
   const slotRefs = useRef([]);
   const foilRefs = useRef([]);
   const veilRefs = useRef([]);
+  const carouselRafRef = useRef(0);
+  const carouselPendingAngleRef = useRef(0);
   const carouselDragRef = useRef({
     active: false,
     pointerId: null,
@@ -1341,6 +1472,8 @@ export default function PackOpener({
   const tearPointerIdRef = useRef(null);
   const tearDraggedRef = useRef(false);
   const tearDragResetTimerRef = useRef(0);
+  const tearRafRef = useRef(0);
+  const tearPendingRef = useRef({ pct: 0, fromLeft: true });
   const tearBarRef = useRef(null);
   const tearSparkRef = useRef(null);
   const heroPackRef = useRef(null);
@@ -1350,6 +1483,8 @@ export default function PackOpener({
   const swipeActionsRef = useRef(null);
 
   const phaseTimerRef = useRef(0);
+  const drawnCardsRef = useRef(drawnCards);
+  drawnCardsRef.current = drawnCards;
   const onRevealRarityChangeRef = useRef(onRevealRarityChange);
   onRevealRarityChangeRef.current = onRevealRarityChange;
 
@@ -1384,10 +1519,84 @@ export default function PackOpener({
         .join("|"),
     [drawnCards]
   );
-  const resetKey =
-    drawKey !== null && drawKey !== undefined
-      ? `${packSize}:${drawKey}`
-      : `${packSize}:${drawSignature}`;
+  const resetKey = `${packSize}:${drawSignature}`;
+
+  // Tier 1 + Tier 2 預載與解碼：先載入卡包分層素材及卡背，再於空閒時分批預載今包所有小卡大圖（與 CardFrame 優先次序一致）
+  useEffect(() => {
+    let cancelled = false;
+    let cancelIdle = () => {};
+
+    const coreUrls = Array.from(
+      new Set(
+        [
+          BLIND_PACK_STYLE.coverImage,
+          PACK_LAYER_ASSETS.topStrip,
+          PACK_LAYER_ASSETS.centerSeam,
+          PACK_LAYER_ASSETS.lightRays,
+          CARD_BACK_IMAGE,
+        ].filter(Boolean)
+      )
+    );
+
+    const seenPrimary = new Set();
+    const cardsToPreload = [];
+    for (const card of drawnCardsRef.current) {
+      const { primary } = getCardFullImageSources(card);
+      if (primary && !seenPrimary.has(primary)) {
+        seenPrimary.add(primary);
+        cardsToPreload.push(card);
+      }
+    }
+
+    const loadBatch = async (cards, batchSize = 2) => {
+      for (let i = 0; i < cards.length; i += batchSize) {
+        if (cancelled) return;
+        const slice = cards.slice(i, i + batchSize);
+        await Promise.all(slice.map((c) => preloadCardFullImage(c)));
+        if (cancelled) return;
+        if (i + batchSize < cards.length) {
+          await new Promise((res) => {
+            cancelIdle = scheduleIdleTask(res);
+          });
+        }
+      }
+    };
+
+    Promise.all(
+      coreUrls.map((u) => preloadAndDecodeImage(u, { pin: true }))
+    ).then(() => {
+      if (cancelled || cardsToPreload.length === 0) return;
+      cancelIdle = scheduleIdleTask(() => {
+        loadBatch(cardsToPreload, 2);
+      });
+    });
+
+    return () => {
+      cancelled = true;
+      cancelIdle();
+    };
+  }, [resetKey, drawSignature]);
+
+  // Tier 3 優先預載：進入放大/撕包/抽卡階段或切換卡位時，即時優先解碼當前同前後幾張小卡大圖
+  useEffect(() => {
+    if (phase === "selecting") return;
+    const cards = drawnCardsRef.current;
+    if (!cards.length) return;
+    const targets = [activeIndex, activeIndex + 1, activeIndex + 2];
+    if (cards.length > 1) {
+      targets.push((activeIndex - 1 + cards.length) % cards.length);
+    }
+    const seen = new Set();
+    for (const idx of targets) {
+      const card = cards[idx];
+      if (!card) continue;
+      const { primary } = getCardFullImageSources(card);
+      if (primary && !seen.has(primary)) {
+        seen.add(primary);
+        preloadCardFullImage(card);
+      }
+    }
+  }, [phase, activeIndex, drawSignature]);
 
   useLayoutEffect(() => {
     if (phaseTimerRef.current) {
@@ -1401,6 +1610,14 @@ export default function PackOpener({
     if (tearDragResetTimerRef.current) {
       clearTimeout(tearDragResetTimerRef.current);
       tearDragResetTimerRef.current = 0;
+    }
+    if (carouselRafRef.current) {
+      cancelAnimationFrame(carouselRafRef.current);
+      carouselRafRef.current = 0;
+    }
+    if (tearRafRef.current) {
+      cancelAnimationFrame(tearRafRef.current);
+      tearRafRef.current = 0;
     }
     setPhase("selecting");
     setImgErrs({});
@@ -1448,6 +1665,14 @@ export default function PackOpener({
         clearTimeout(tearDragResetTimerRef.current);
         tearDragResetTimerRef.current = 0;
       }
+      if (carouselRafRef.current) {
+        cancelAnimationFrame(carouselRafRef.current);
+        carouselRafRef.current = 0;
+      }
+      if (tearRafRef.current) {
+        cancelAnimationFrame(tearRafRef.current);
+        tearRafRef.current = 0;
+      }
       onRevealRarityChangeRef.current?.(null);
     };
   }, []);
@@ -1470,17 +1695,15 @@ export default function PackOpener({
         const foilEl = foilRefs.current[i];
         if (foilEl) {
           foilEl.style.transition = animated
-            ? `background-position 560ms ${RESET_EASE}`
+            ? `transform 560ms ${RESET_EASE}`
             : "none";
-          foilEl.style.backgroundPosition = layout.foilBgPosition;
+          foilEl.style.transform = layout.foilTransform;
         }
 
         const veilEl = veilRefs.current[i];
         if (veilEl) {
-          veilEl.style.transition = animated
-            ? "background-color 480ms ease"
-            : "none";
-          veilEl.style.backgroundColor = layout.veilBackground;
+          veilEl.style.transition = animated ? "opacity 480ms ease" : "none";
+          veilEl.style.opacity = layout.veilOpacity;
         }
       }
     },
@@ -1498,11 +1721,11 @@ export default function PackOpener({
       const existing = prev[idx];
       const hasValidRatio =
         typeof ratio === "number" && Number.isFinite(ratio) && ratio > 0;
-      const lockedIsLand =
-        Boolean(existing?.isLandscape) ||
-        Boolean(isLand) ||
-        (hasValidRatio && ratio > 1.02);
       const resolvedRatio = hasValidRatio ? ratio : existing?.ratio ?? null;
+      const lockedIsLand =
+        resolvedRatio !== null
+          ? resolvedRatio > LANDSCAPE_RATIO_THRESHOLD
+          : Boolean(existing?.isLandscape) || Boolean(isLand);
       if (
         existing &&
         existing.isLandscape === lockedIsLand &&
@@ -1520,24 +1743,11 @@ export default function PackOpener({
     });
   }, []);
 
-  const handleSideImgLoadCapture = useCallback(
-    (idx, e) => {
-      const img = e.target;
-      if (
-        img &&
-        img.tagName === "IMG" &&
-        img.naturalWidth > 0 &&
-        img.naturalHeight > 0 &&
-        Math.max(img.naturalWidth, img.naturalHeight) >= 120
-      ) {
-        const ratio = img.naturalWidth / img.naturalHeight;
-        handleCardMetricsChange(idx, ratio > 1.02, ratio);
-      }
-    },
-    [handleCardMetricsChange]
-  );
-
   function snapCarouselTo(targetAngle) {
+    if (carouselRafRef.current) {
+      cancelAnimationFrame(carouselRafRef.current);
+      carouselRafRef.current = 0;
+    }
     angleRef.current = targetAngle;
     applyCarouselLayout(targetAngle, true);
   }
@@ -1583,7 +1793,14 @@ export default function PackOpener({
 
     const nextAngle = st.startAngle + dx * 0.42;
     angleRef.current = nextAngle;
-    applyCarouselLayout(nextAngle, false);
+    carouselPendingAngleRef.current = nextAngle;
+
+    if (!carouselRafRef.current) {
+      carouselRafRef.current = window.requestAnimationFrame(() => {
+        carouselRafRef.current = 0;
+        applyCarouselLayout(carouselPendingAngleRef.current, false);
+      });
+    }
   }
 
   function handleCarouselPointerUp(e) {
@@ -1593,6 +1810,10 @@ export default function PackOpener({
     if (e && st.pointerId !== null && e.pointerId !== st.pointerId) return;
     st.active = false;
     st.pointerId = null;
+    if (carouselRafRef.current) {
+      cancelAnimationFrame(carouselRafRef.current);
+      carouselRafRef.current = 0;
+    }
     if (!st.moved) return;
 
     const momentum = st.velocity * 95;
@@ -1621,6 +1842,11 @@ export default function PackOpener({
       return;
     }
 
+    if (carouselRafRef.current) {
+      cancelAnimationFrame(carouselRafRef.current);
+      carouselRafRef.current = 0;
+    }
+
     setSelectedSlot(slotIdx);
     setPhase("zooming");
 
@@ -1645,8 +1871,8 @@ export default function PackOpener({
 
       const veilEl = veilRefs.current[i];
       if (veilEl && i === slotIdx) {
-        veilEl.style.transition = "background-color 320ms ease";
-        veilEl.style.backgroundColor = "rgba(2, 6, 23, 0)";
+        veilEl.style.transition = "opacity 320ms ease";
+        veilEl.style.opacity = "0";
       }
     }
 
@@ -1685,6 +1911,10 @@ export default function PackOpener({
       clearTimeout(tearDragResetTimerRef.current);
       tearDragResetTimerRef.current = 0;
     }
+    if (tearRafRef.current) {
+      cancelAnimationFrame(tearRafRef.current);
+      tearRafRef.current = 0;
+    }
     setPhase("tearing");
     updateTearVisual(1, true);
     if (phaseTimerRef.current) clearTimeout(phaseTimerRef.current);
@@ -1721,9 +1951,19 @@ export default function PackOpener({
     const dist = Math.abs(dx);
     if (dist > 6) tearDraggedRef.current = true;
     const pct = Math.min(1, dist / 95);
-    updateTearVisual(pct, dx >= 0);
     if (pct >= 1) {
       triggerTear();
+      return;
+    }
+    tearPendingRef.current = { pct, fromLeft: dx >= 0 };
+    if (!tearRafRef.current) {
+      tearRafRef.current = window.requestAnimationFrame(() => {
+        tearRafRef.current = 0;
+        updateTearVisual(
+          tearPendingRef.current.pct,
+          tearPendingRef.current.fromLeft
+        );
+      });
     }
   }
 
@@ -1738,6 +1978,10 @@ export default function PackOpener({
     }
     tearStartXRef.current = null;
     tearPointerIdRef.current = null;
+    if (tearRafRef.current) {
+      cancelAnimationFrame(tearRafRef.current);
+      tearRafRef.current = 0;
+    }
     updateTearVisual(0, true);
     if (tearDraggedRef.current) {
       if (tearDragResetTimerRef.current) {
@@ -1774,7 +2018,7 @@ export default function PackOpener({
     return (
       <div className="mt-4 flex w-full flex-col items-center overflow-x-clip">
         <div
-          className={`mb-2 text-xs font-bold tracking-wider text-pink-100/90 transition-opacity duration-300 ${isZooming ? "opacity-0" : "opacity-100"
+          className={`mb-2 inline-flex items-center rounded-full border border-transparent px-3 py-1 text-xs font-bold tracking-wider text-pink-100/90 transition-opacity duration-300 ${isZooming ? "opacity-0" : "opacity-100"
             }`}
         >
           左右旋轉揀選一個卡包 · 點擊中間開啟
@@ -1826,8 +2070,8 @@ export default function PackOpener({
                     imgErrs={imgErrs}
                     onAssetError={handleAssetError}
                     showSSR={isZooming && i === selectedSlot && hasSSR}
-                    initialFoilBgPosition={initLayout.foilBgPosition}
-                    initialVeilBackground={initLayout.veilBackground}
+                    initialFoilTransform={initLayout.foilTransform}
+                    initialVeilOpacity={initLayout.veilOpacity}
                     foilRef={(el) => {
                       foilRefs.current[i] = el;
                     }}
@@ -1844,16 +2088,13 @@ export default function PackOpener({
     );
   }
 
-  if (phase === "sealed" || phase === "tearing" || phase === "emerging") {
+  if (phase === "sealed" || phase === "tearing") {
     const isTearing = phase === "tearing";
-    const isEmerging = phase === "emerging";
-    const cardCount = drawnCards.length || packSize;
-    const behindCount = Math.max(0, cardCount - 1);
 
     return (
       <div className="mt-4 flex w-full flex-col items-center overflow-x-clip">
         <div
-          className={`mb-2 text-xs font-bold tracking-wider transition-opacity duration-200 ${isTearing || isEmerging
+          className={`mb-2 inline-flex items-center rounded-full border border-transparent px-3 py-1 text-xs font-bold tracking-wider transition-opacity duration-200 ${isTearing
             ? "opacity-0"
             : hasSSR
               ? "text-amber-200"
@@ -1864,59 +2105,28 @@ export default function PackOpener({
         </div>
 
         <div className="relative flex h-[392px] w-full max-w-md flex-col items-center sm:h-[436px]">
+          {/* 隱藏預熱卡背圖層：放喺不透明卡包後方，確保進入 emerging 前 GPU 紋理已經就緒 */}
+          {!imgErrs.cardBack && CARD_BACK_IMAGE ? (
+            <img
+              src={CARD_BACK_IMAGE}
+              alt=""
+              aria-hidden="true"
+              draggable={false}
+              loading="eager"
+              decoding="async"
+              onError={() => handleAssetError("cardBack")}
+              className="pointer-events-none absolute bottom-4 left-1/2 z-0 h-28 w-20 -translate-x-1/2 object-cover opacity-[0.01]"
+            />
+          ) : null}
+
           <PackTearBackGlow
             zoomScale={zoomScale}
             showSSR={hasSSR}
             isTearing={isTearing}
-            isEmerging={isEmerging}
+            isEmerging={false}
             lightRaysErr={Boolean(imgErrs.lightRays)}
             onLightRaysErr={() => handleAssetError("lightRays")}
           />
-
-          {isEmerging ? (
-            <div className="card-stack-emerge pointer-events-none relative z-10 flex h-[304px] w-full items-center justify-center sm:h-[346px]">
-              <div className="relative flex w-56 items-center justify-center sm:w-64">
-                {Array.from({ length: Math.min(behindCount, 9) })
-                  .map((_, i) => i + 1)
-                  .reverse()
-                  .map((k) => {
-                    const offset = getStackOffsets(k, behindCount);
-                    return (
-                      <div
-                        key={`emerge-bg-${k}`}
-                        aria-hidden="true"
-                        style={{
-                          transform: formatOffsetTransform(offset),
-                          opacity: offset.opacity,
-                          zIndex: 18 - k,
-                        }}
-                        className="absolute inset-0 flex items-center justify-center"
-                      >
-                        <CardBackFace
-                          showSSRHint={false}
-                          showLabel={false}
-                          className="border-slate-100/95 shadow-[4px_6px_14px_rgba(0,0,0,0.52)]"
-                        />
-                      </div>
-                    );
-                  })}
-
-                <div className="relative z-20 w-full">
-                  {drawnCards[0]?.rarity === "SSR" ? (
-                    <div
-                      aria-hidden="true"
-                      className="ssr-card-aura pointer-events-none absolute -inset-6 z-0 rounded-full"
-                    />
-                  ) : null}
-                  <CardBackFace
-                    showSSRHint={drawnCards[0]?.rarity === "SSR"}
-                    showLabel
-                    className="relative z-10"
-                  />
-                </div>
-              </div>
-            </div>
-          ) : null}
 
           <div className="pack-half-mask pointer-events-none absolute inset-0 z-20 flex items-center justify-center overflow-hidden">
             <div
@@ -1934,9 +2144,7 @@ export default function PackOpener({
                 style={phase === "sealed" ? { touchAction: "none" } : undefined}
                 className={`perspective-1200 relative aspect-[3/4.35] w-64 select-none sm:w-72 ${phase === "sealed"
                   ? "pack-float-anim cursor-grab active:cursor-grabbing"
-                  : isEmerging
-                    ? "pack-drop-support pointer-events-none"
-                    : ""
+                  : ""
                   }`}
               >
                 <FoilPackVisual
@@ -1947,7 +2155,7 @@ export default function PackOpener({
                   showTearHint={phase === "sealed"}
                   hideTopStrip={isTearing}
                   isTearing={isTearing}
-                  isDropping={isEmerging}
+                  isDropping={false}
                   showCenterFoil={phase === "sealed"}
                   tearBarRef={tearBarRef}
                   tearSparkRef={tearSparkRef}
@@ -1970,6 +2178,8 @@ export default function PackOpener({
     );
   }
 
+  // emerging 與 stack 共用同一套卡疊 DOM，消除退包結束時整疊卡背卸載重建嘅卡頓閃跳
+  const isEmerging = phase === "emerging";
   const currentCard = drawnCards[activeIndex];
   const behindCount = Math.max(0, drawnCards.length - 1 - activeIndex);
   const allFlipped =
@@ -2029,312 +2239,351 @@ export default function PackOpener({
 
   return (
     <div className="mt-4 flex w-full flex-col items-center overflow-x-clip">
-      <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-pink-300/35 bg-pink-400/15 px-3 py-1 text-xs font-bold text-pink-100">
+      <div
+        className={`mb-2 inline-flex items-center gap-1.5 rounded-full border border-pink-300/35 bg-pink-400/15 px-3 py-1 text-xs font-bold text-pink-100 transition-opacity duration-200 ${isEmerging ? "pointer-events-none opacity-0" : "opacity-100"
+          }`}
+      >
         <Sparkles className="h-3.5 w-3.5 text-amber-300" />
         {drawnCards.length > 1
           ? allFlipped
-            ? "全部翻開晒！左撥下一張・右撥上一張"
+            ? onInspectCard
+              ? "全部翻開晒！左撥下一張・右撥上一張 · 點擊放大"
+              : "全部翻開晒！左撥下一張・右撥上一張"
             : isCurrentFlipped
-              ? "左右撥開，揭曉下一張小卡"
+              ? onInspectCard
+                ? "左右撥開睇下一張 · 點擊放大預覽"
+                : "左右撥開，揭曉下一張小卡"
               : "點擊卡背翻開小卡"
           : isCurrentFlipped
-            ? "輕觸小卡可放大細睇"
+            ? onInspectCard
+              ? "小卡已翻開 · 點擊放大預覽"
+              : "小卡已翻開"
             : "點擊卡背翻開小卡"}
       </div>
 
-      <div className="relative flex h-[304px] w-full max-w-sm items-center justify-center sm:h-[346px]">
-        {currentCard ? (
-          <>
-            {sideIndices.map((idx) => {
-              const rel = idx - activeIndex;
-              const isImmediateNext = nextIdx !== null && idx === nextIdx;
-              const isImmediatePrev =
-                allFlipped &&
-                prevIdx !== null &&
-                idx === prevIdx &&
-                idx !== nextIdx;
-              const offset = allFlipped
-                ? isImmediatePrev
-                  ? BROWSE_PREV_REST
-                  : BROWSE_NEXT_REST
-                : getStackOffsets(rel, behindCount);
-              const sideCard = drawnCards[idx];
-              const isSideFlipped = allFlipped || Boolean(flippedIndices[idx]);
-              const sideWidth = isSideFlipped
-                ? getCardDisplayWidth(cardMetricsMap[idx], isWide)
-                : null;
+      <div className="relative flex w-full max-w-md flex-col items-center">
+        <div
+          className={`relative z-10 flex h-[304px] w-full max-w-sm items-center justify-center sm:h-[346px] ${isEmerging ? "card-stack-emerge pointer-events-none" : ""
+            }`}
+        >
+          {currentCard ? (
+            <>
+              {sideIndices.map((idx) => {
+                const rel = idx - activeIndex;
+                const isImmediateNext = nextIdx !== null && idx === nextIdx;
+                const isImmediatePrev =
+                  allFlipped &&
+                  prevIdx !== null &&
+                  idx === prevIdx &&
+                  idx !== nextIdx;
+                const offset = allFlipped
+                  ? isImmediatePrev
+                    ? BROWSE_PREV_REST
+                    : BROWSE_NEXT_REST
+                  : getStackOffsets(rel, behindCount);
+                const sideCard = drawnCards[idx];
+                const isSideFlipped = allFlipped || Boolean(flippedIndices[idx]);
+                const sideWidth = isSideFlipped
+                  ? getCardDisplayWidth(cardMetricsMap[idx], isWide)
+                  : null;
 
-              return (
-                <div
-                  key={`${sideCard.id}-side-${idx}`}
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 flex items-center justify-center"
-                >
+                return (
                   <div
-                    ref={
-                      isImmediateNext
-                        ? nextCardRef
-                        : isImmediatePrev
-                          ? prevCardRef
-                          : undefined
-                    }
-                    style={{
-                      transform: formatOffsetTransform(offset),
-                      opacity: offset.opacity,
-                      zIndex: allFlipped
-                        ? isImmediatePrev
-                          ? 16
-                          : 17
-                        : 18 - Math.abs(rel),
-                      transition: allFlipped
-                        ? "none"
-                        : `transform ${SWIPE_DURATION_MS}ms ${RESET_EASE}, opacity 320ms ease`,
-                      ...(sideWidth ? { width: `${sideWidth}px` } : {}),
-                    }}
-                    className={`relative ${sideWidth ? "" : "w-56 sm:w-64"}`}
+                    key={`${sideCard.id}-side-${idx}`}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 flex items-center justify-center"
                   >
-                    {isSideFlipped ? (
-                      <div
-                        onLoadCapture={(e) => handleSideImgLoadCapture(idx, e)}
-                        className="w-full drop-shadow-[0_10px_20px_rgba(0,0,0,0.42)]"
-                      >
+                    <div
+                      ref={
+                        isImmediateNext
+                          ? nextCardRef
+                          : isImmediatePrev
+                            ? prevCardRef
+                            : undefined
+                      }
+                      style={{
+                        transform: formatOffsetTransform(offset),
+                        opacity: offset.opacity,
+                        zIndex: allFlipped
+                          ? isImmediatePrev
+                            ? 16
+                            : 17
+                          : 18 - Math.abs(rel),
+                        transition: allFlipped
+                          ? "none"
+                          : `transform ${SWIPE_DURATION_MS}ms ${RESET_EASE}, opacity 320ms ease`,
+                        ...(sideWidth ? { width: `${sideWidth}px` } : {}),
+                      }}
+                      className={`relative ${sideWidth ? "" : "w-56 sm:w-64"}`}
+                    >
+                      {isSideFlipped ? (
                         <CardFrame
                           card={sideCard}
                           variant="full"
                           adaptiveAspect
                           disableTilt
-                          onOrientationChange={(isLand) =>
-                            handleCardMetricsChange(idx, isLand)
+                          onOrientationChange={(isLand, ratio) =>
+                            handleCardMetricsChange(idx, isLand, ratio)
                           }
                           className="w-full"
                         />
-                      </div>
-                    ) : (
-                      <CardBackFace
-                        showSSRHint={false}
-                        showLabel={false}
-                        className="border-slate-100/95 shadow-[4px_6px_14px_rgba(0,0,0,0.52)]"
-                      />
-                    )}
+                      ) : (
+                        <CardBackFace
+                          showSSRHint={false}
+                          showLabel={false}
+                          hasImgError={Boolean(imgErrs.cardBack)}
+                          onImgError={() => handleAssetError("cardBack")}
+                          className="border-slate-100/95 shadow-[2px_4px_10px_rgba(0,0,0,0.45)]"
+                        />
+                      )}
+                    </div>
                   </div>
-                </div>
-              );
-            })}
+                );
+              })}
 
-            <div className="relative z-20 flex h-full w-full items-center justify-center">
-              <FlipRevealCard
-                key={`${currentCard.id}-${activeIndex}`}
-                card={currentCard}
-                isNew={Boolean(newFlags[activeIndex])}
-                initialFlipped={isCurrentFlipped}
-                skipRevealAnim={skipCurrentRevealAnim}
-                initialMetrics={cardMetricsMap[activeIndex] || null}
-                isWide={isWide}
-                canGoNext={canGoNext}
-                nextCardRef={nextCardRef}
-                prevCardRef={prevCardRef}
-                nextRestOffset={nextRestOffset}
-                exitLeftOffset={exitLeftOffset}
-                exitRightOffset={exitRightOffset}
-                isBrowsing={allFlipped}
-                swipeActionsRef={swipeActionsRef}
-                onCardClick={(clickedCard) => {
-                  onInspectCard?.(clickedCard);
-                }}
-                onFlip={() => {
-                  setFlippedIndices((prev) => ({
-                    ...prev,
-                    [activeIndex]: true,
-                  }));
-                  setJustFlippedIndex(activeIndex);
-                }}
-                onMetricsChange={(isLand, ratio) =>
-                  handleCardMetricsChange(activeIndex, isLand, ratio)
-                }
-                onDismissNext={handleDismissToNext}
-              />
+              <div className="relative z-20 flex h-full w-full items-center justify-center">
+                <FlipRevealCard
+                  key={`${currentCard.id}-${activeIndex}`}
+                  card={currentCard}
+                  isNew={Boolean(newFlags[activeIndex])}
+                  initialFlipped={isCurrentFlipped}
+                  skipRevealAnim={skipCurrentRevealAnim}
+                  initialMetrics={cardMetricsMap[activeIndex] || null}
+                  isWide={isWide}
+                  canGoNext={canGoNext}
+                  nextCardRef={nextCardRef}
+                  prevCardRef={prevCardRef}
+                  nextRestOffset={nextRestOffset}
+                  exitLeftOffset={exitLeftOffset}
+                  exitRightOffset={exitRightOffset}
+                  isBrowsing={allFlipped}
+                  swipeActionsRef={swipeActionsRef}
+                  cardBackErr={Boolean(imgErrs.cardBack)}
+                  onCardBackErr={() => handleAssetError("cardBack")}
+                  onFlip={() => {
+                    setFlippedIndices((prev) => ({
+                      ...prev,
+                      [activeIndex]: true,
+                    }));
+                    setJustFlippedIndex(activeIndex);
+                  }}
+                  onInspectCard={onInspectCard}
+                  onMetricsChange={(isLand, ratio) =>
+                    handleCardMetricsChange(activeIndex, isLand, ratio)
+                  }
+                  onDismissNext={handleDismissToNext}
+                />
+              </div>
+            </>
+          ) : null}
+        </div>
+
+        {isEmerging ? (
+          <div
+            aria-hidden="true"
+            className="pack-half-mask pointer-events-none absolute inset-x-0 top-0 z-30 flex h-[392px] items-center justify-center overflow-hidden sm:h-[436px]"
+          >
+            <div
+              style={{
+                transform: `translate3d(0px, ${PACK_ZOOM_Y_PCT}%, 0) scale(${zoomScale})`,
+              }}
+              className="relative flex items-center justify-center"
+            >
+              <div className="perspective-1200 pack-drop-support pointer-events-none relative aspect-[3/4.35] w-64 select-none sm:w-72">
+                <FoilPackVisual
+                  imgErrs={imgErrs}
+                  onAssetError={handleAssetError}
+                  showSSR={hasSSR}
+                  showAura={false}
+                  showTearHint={false}
+                  hideTopStrip
+                  isTearing={false}
+                  isDropping
+                  showCenterFoil={false}
+                />
+              </div>
             </div>
-          </>
+          </div>
         ) : null}
-      </div>
 
-      {currentCard ? (
-        <div className="mt-3 flex min-h-[78px] flex-col items-center gap-1.5 text-center">
-          {isCurrentFlipped ? (
-            <>
-              <div className="flex items-center justify-center gap-1">
-                {isCurrentSSR ? (
-                  <>
-                    <Crown
-                      style={
-                        skipCurrentRevealAnim
-                          ? { opacity: 1 }
-                          : { "--stamp-delay": `${stampBase.toFixed(2)}s` }
-                      }
-                      className={`h-4 w-4 fill-amber-300 text-amber-200 ${skipCurrentRevealAnim ? "" : "rarity-stamp-in"
-                        }`}
-                    />
-                    {[0, 1, 2].map((i) => (
+        <div
+          className={`flex w-full flex-col items-center transition-opacity duration-200 ${isEmerging ? "pointer-events-none opacity-0" : "opacity-100"
+            }`}
+        >
+          {currentCard ? (
+            <div className="mt-3 flex min-h-[78px] flex-col items-center gap-1.5 text-center">
+              {isCurrentFlipped ? (
+                <>
+                  <div className="flex items-center justify-center gap-1">
+                    {isCurrentSSR ? (
+                      <>
+                        <Crown
+                          style={
+                            skipCurrentRevealAnim
+                              ? { opacity: 1 }
+                              : { "--stamp-delay": `${stampBase.toFixed(2)}s` }
+                          }
+                          className={`h-4 w-4 fill-amber-300 text-amber-200 ${skipCurrentRevealAnim ? "" : "rarity-stamp-in"
+                            }`}
+                        />
+                        {[0, 1, 2].map((i) => (
+                          <Star
+                            key={i}
+                            style={
+                              skipCurrentRevealAnim
+                                ? { opacity: 1 }
+                                : {
+                                  "--stamp-delay": `${(
+                                    stampBase +
+                                    0.1 +
+                                    i * 0.09
+                                  ).toFixed(2)}s`,
+                                }
+                            }
+                            className={`h-3.5 w-3.5 fill-amber-300 text-amber-100 ${skipCurrentRevealAnim ? "" : "rarity-stamp-in"
+                              }`}
+                          />
+                        ))}
+                      </>
+                    ) : isCurrentSR ? (
+                      [0, 1].map((i) => (
+                        <Star
+                          key={i}
+                          style={
+                            skipCurrentRevealAnim
+                              ? { opacity: 1 }
+                              : {
+                                "--stamp-delay": `${(stampBase + i * 0.1).toFixed(
+                                  2
+                                )}s`,
+                              }
+                          }
+                          className={`h-3.5 w-3.5 fill-violet-200 text-violet-100 ${skipCurrentRevealAnim ? "" : "rarity-stamp-in"
+                            }`}
+                        />
+                      ))
+                    ) : (
                       <Star
-                        key={i}
                         style={
                           skipCurrentRevealAnim
                             ? { opacity: 1 }
-                            : {
-                              "--stamp-delay": `${(
-                                stampBase +
-                                0.1 +
-                                i * 0.09
-                              ).toFixed(2)}s`,
-                            }
+                            : { "--stamp-delay": `${stampBase.toFixed(2)}s` }
                         }
-                        className={`h-3.5 w-3.5 fill-amber-300 text-amber-100 ${skipCurrentRevealAnim ? "" : "rarity-stamp-in"
+                        className={`h-3.5 w-3.5 fill-sky-200 text-sky-100 ${skipCurrentRevealAnim ? "" : "rarity-stamp-in"
                           }`}
                       />
-                    ))}
-                  </>
-                ) : isCurrentSR ? (
-                  [0, 1].map((i) => (
-                    <Star
-                      key={i}
-                      style={
-                        skipCurrentRevealAnim
-                          ? { opacity: 1 }
-                          : {
-                            "--stamp-delay": `${(stampBase + i * 0.1).toFixed(
-                              2
-                            )}s`,
-                          }
-                      }
-                      className={`h-3.5 w-3.5 fill-violet-200 text-violet-100 ${skipCurrentRevealAnim ? "" : "rarity-stamp-in"
-                        }`}
-                    />
-                  ))
-                ) : (
-                  <Star
-                    style={
-                      skipCurrentRevealAnim
-                        ? { opacity: 1 }
-                        : { "--stamp-delay": `${stampBase.toFixed(2)}s` }
-                    }
-                    className={`h-3.5 w-3.5 fill-sky-200 text-sky-100 ${skipCurrentRevealAnim ? "" : "rarity-stamp-in"
-                      }`}
-                  />
-                )}
-              </div>
+                    )}
+                  </div>
 
-              <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-bold text-white">
-                <span className="text-amber-300">
-                  {getCardLevelLabel(currentCard)}
-                </span>
-                <span className="text-white/40">•</span>
-                <span>{currentCard.name}</span>
-              </div>
-            </>
-          ) : (
-            <span
-              className={`mt-1 text-xs transition-colors ${isCurrentSSR
-                ? "font-bold text-amber-100/95"
-                : "text-slate-300/85"
-                }`}
-            >
-              {isCurrentSSR ? "✨ 感應到強大光芒..." : "輕觸卡背揭曉小卡"}
-            </span>
-          )}
-
-          {canGoNext ? (
-            <div className="mt-1 flex items-center justify-center gap-2">
-              {allFlipped ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => swipeActionsRef.current?.next?.("right")}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-pink-300/35 bg-pink-400/15 px-3 py-1 text-[11px] font-bold text-pink-100 transition hover:bg-pink-400/25"
-                  >
-                    <ArrowLeft className="h-3.5 w-3.5 text-amber-200" />
-                    上一張
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => swipeActionsRef.current?.next?.("left")}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-pink-300/35 bg-pink-400/15 px-3 py-1 text-[11px] font-bold text-pink-100 transition hover:bg-pink-400/25"
-                  >
-                    下一張
-                    <ArrowRight className="h-3.5 w-3.5 text-amber-200" />
-                  </button>
+                  <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-bold text-white">
+                    <span className="text-amber-300">
+                      {getCardLevelLabel(currentCard)}
+                    </span>
+                    <span className="text-white/40">•</span>
+                    <span>{currentCard.name}</span>
+                  </div>
                 </>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => swipeActionsRef.current?.next?.("left")}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-pink-300/35 bg-pink-400/15 px-3.5 py-1 text-[11px] font-bold text-pink-100 transition hover:bg-pink-400/25"
+                <span
+                  className={`mt-1 text-xs transition-colors ${isCurrentSSR
+                    ? "font-bold text-amber-100/95"
+                    : "text-slate-300/85"
+                    }`}
                 >
-                  <ArrowLeft className="h-3.5 w-3.5 text-amber-200" />
-                  左右撥睇下一張
-                  <ArrowRight className="h-3.5 w-3.5 text-amber-200" />
-                </button>
+                  {isCurrentSSR ? "✨ 感應到強大光芒..." : "輕觸卡背揭曉小卡"}
+                </span>
               )}
+
+              {canGoNext ? (
+                <div className="mt-1 flex items-center justify-center gap-2">
+                  {allFlipped ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => swipeActionsRef.current?.next?.("right")}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-pink-300/35 bg-pink-400/15 px-3 py-1 text-[11px] font-bold text-pink-100 transition hover:bg-pink-400/25"
+                      >
+                        <ArrowLeft className="h-3.5 w-3.5 text-amber-200" />
+                        上一張
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => swipeActionsRef.current?.next?.("left")}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-pink-300/35 bg-pink-400/15 px-3 py-1 text-[11px] font-bold text-pink-100 transition hover:bg-pink-400/25"
+                      >
+                        下一張
+                        <ArrowRight className="h-3.5 w-3.5 text-amber-200" />
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => swipeActionsRef.current?.next?.("left")}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-pink-300/35 bg-pink-400/15 px-3.5 py-1 text-[11px] font-bold text-pink-100 transition hover:bg-pink-400/25"
+                    >
+                      <ArrowLeft className="h-3.5 w-3.5 text-amber-200" />
+                      左右撥睇下一張
+                      <ArrowRight className="h-3.5 w-3.5 text-amber-200" />
+                    </button>
+                  )}
+                </div>
+              ) : null}
             </div>
-          ) : isCurrentFlipped ? (
-            <span className="mt-0.5 text-[11px] text-slate-300/75">
-              輕觸小卡可放大細睇
-            </span>
+          ) : null}
+
+          {drawnCards.length > 1 ? (
+            <div className="mt-1 flex items-center gap-2">
+              <div className="flex gap-1.5">
+                {drawnCards.map((c, idx) => {
+                  const isFlipped = Boolean(flippedIndices[idx]);
+                  const dotClass =
+                    idx === activeIndex
+                      ? "w-5 bg-amber-300"
+                      : isFlipped
+                        ? allFlipped
+                          ? "w-2 bg-white/80 hover:bg-white"
+                          : "w-2 bg-white/75"
+                        : "w-2 bg-white/35";
+                  if (allFlipped) {
+                    return (
+                      <button
+                        key={`${c.id}-dot-${idx}`}
+                        type="button"
+                        onClick={() => {
+                          setJustFlippedIndex(null);
+                          setActiveIndex(idx);
+                        }}
+                        aria-label={`第 ${idx + 1} 張`}
+                        className={`h-2 cursor-pointer rounded-full transition-all ${dotClass}`}
+                      />
+                    );
+                  }
+                  return (
+                    <span
+                      key={`${c.id}-dot-${idx}`}
+                      aria-label={`第 ${idx + 1} 張`}
+                      className={`h-2 rounded-full transition-all ${dotClass}`}
+                    />
+                  );
+                })}
+              </div>
+              <span className="text-xs font-bold text-slate-200">
+                {activeIndex + 1} / {drawnCards.length}
+              </span>
+            </div>
+          ) : null}
+
+          {onComplete ? (
+            <button
+              type="button"
+              onClick={onComplete}
+              className="mt-4 cursor-pointer rounded-full border border-white/20 bg-white/10 px-5 py-1.5 text-xs font-bold text-white transition hover:bg-white/20"
+            >
+              收好小卡
+            </button>
           ) : null}
         </div>
-      ) : null}
-
-      {drawnCards.length > 1 ? (
-        <div className="mt-1 flex items-center gap-2">
-          <div className="flex gap-1.5">
-            {drawnCards.map((c, idx) => {
-              const isFlipped = Boolean(flippedIndices[idx]);
-              const dotClass =
-                idx === activeIndex
-                  ? "w-5 bg-amber-300"
-                  : isFlipped
-                    ? allFlipped
-                      ? "w-2 bg-white/80 hover:bg-white"
-                      : "w-2 bg-white/75"
-                    : "w-2 bg-white/35";
-              if (allFlipped) {
-                return (
-                  <button
-                    key={`${c.id}-dot-${idx}`}
-                    type="button"
-                    onClick={() => {
-                      setJustFlippedIndex(null);
-                      setActiveIndex(idx);
-                    }}
-                    aria-label={`第 ${idx + 1} 張`}
-                    className={`h-2 cursor-pointer rounded-full transition-all ${dotClass}`}
-                  />
-                );
-              }
-              return (
-                <span
-                  key={`${c.id}-dot-${idx}`}
-                  aria-label={`第 ${idx + 1} 張`}
-                  className={`h-2 rounded-full transition-all ${dotClass}`}
-                />
-              );
-            })}
-          </div>
-          <span className="text-xs font-bold text-slate-200">
-            {activeIndex + 1} / {drawnCards.length}
-          </span>
-        </div>
-      ) : null}
-
-      {onComplete ? (
-        <button
-          type="button"
-          onClick={onComplete}
-          className="mt-4 cursor-pointer rounded-full border border-white/20 bg-white/10 px-5 py-1.5 text-xs font-bold text-white transition hover:bg-white/20"
-        >
-          收好小卡
-        </button>
-      ) : null}
-
+      </div>
     </div>
   );
 }

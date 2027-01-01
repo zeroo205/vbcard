@@ -9,6 +9,7 @@ import { Lock } from "lucide-react";
 import {
   getCardImageSources,
   getCardLevelLabel,
+  LANDSCAPE_RATIO_THRESHOLD,
   RARITY_FRAME_CONFIG,
 } from "../config/cardAssets.js";
 
@@ -61,7 +62,11 @@ export default function CardFrame({
   const imgError =
     sourceState.primary === primary ? sourceState.imgError : false;
 
-  const [overlayError, setOverlayError] = useState(false);
+  const frameCfg = RARITY_FRAME_CONFIG[card.rarity] || RARITY_FRAME_CONFIG.R;
+  const overlaySrc = frameCfg.overlayImage || "";
+  const [overlayErrorSrc, setOverlayErrorSrc] = useState("");
+  const overlayError = Boolean(overlaySrc) && overlayErrorSrc === overlaySrc;
+
   const [ratioState, setRatioState] = useState(() => ({
     src: primary,
     ratio: cardRatioCache.get(primary) ?? null,
@@ -99,20 +104,26 @@ export default function CardFrame({
       prev.src === src && prev.ratio === ratio ? prev : { src, ratio }
     );
     if (onOrientationChangeRef.current) {
-      onOrientationChangeRef.current(naturalWidth > naturalHeight);
+      onOrientationChangeRef.current(ratio > LANDSCAPE_RATIO_THRESHOLD, ratio);
     }
   }, []);
 
-  // 若大圖已經喺瀏覽器 cache，喺首幀繪製前同步讀取真實長闊比
+  // 若大圖已經喺瀏覽器 cache，喺首幀繪製前同步讀取真實長闊比並回報父元件
   useLayoutEffect(() => {
     const img = imgRef.current;
-    if (!img || !img.complete) return;
-    if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+    if (img && img.complete && img.naturalWidth > 0 && img.naturalHeight > 0) {
       recordRatio(imgSrc, img.naturalWidth, img.naturalHeight);
+      return;
+    }
+    const cachedRatio = cardRatioCache.get(imgSrc);
+    if (cachedRatio && onOrientationChangeRef.current) {
+      onOrientationChangeRef.current(
+        cachedRatio > LANDSCAPE_RATIO_THRESHOLD,
+        cachedRatio
+      );
     }
   }, [imgSrc, recordRatio]);
 
-  const frameCfg = RARITY_FRAME_CONFIG[card.rarity] || RARITY_FRAME_CONFIG.R;
   const levelLabel = getCardLevelLabel(card);
   const isSSR = card.rarity === "SSR";
   const enableTilt = !locked && !compact && !disableTilt;
@@ -314,6 +325,7 @@ export default function CardFrame({
             src={imgSrc}
             alt={card.name}
             draggable={false}
+            decoding="async"
             onLoad={(e) => {
               const { naturalWidth, naturalHeight } = e.currentTarget;
               recordRatio(imgSrc, naturalWidth, naturalHeight);
@@ -375,11 +387,14 @@ export default function CardFrame({
         ) : null}
 
         {/* 可選透明 PNG 邊框圖層 */}
-        {frameCfg.overlayImage && !overlayError ? (
+        {overlaySrc && !overlayError ? (
           <img
-            src={frameCfg.overlayImage}
+            src={overlaySrc}
             alt=""
-            onError={() => setOverlayError(true)}
+            draggable={false}
+            decoding="async"
+            data-card-overlay="true"
+            onError={() => setOverlayErrorSrc(overlaySrc)}
             className="pointer-events-none absolute inset-0 z-20 h-full w-full object-fill"
           />
         ) : null}

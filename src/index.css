@@ -598,8 +598,9 @@
   animation: ssrSpecularSlash 0.78s cubic-bezier(0.22, 1, 0.36, 1) 0.36s both;
 }
 
+/* 支援 --idle-delay，等翻卡旋轉完成先開始微微晃動，避免雙重 3D 動畫互搶 GPU */
 .card-idle-tilt {
-  animation: cardIdleTilt 5.2s ease-in-out infinite;
+  animation: cardIdleTilt 5.2s ease-in-out var(--idle-delay, 0s) infinite;
   will-change: transform;
 }
 
@@ -997,6 +998,8 @@
 .pack-header-strip-fly {
   transform-origin: 85% 90%;
   will-change: transform, opacity;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
   animation: packHeaderStripFly 0.82s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
@@ -1025,20 +1028,31 @@
   animation: packRipFlash 0.42s ease-out forwards;
 }
 
+/* 簡化為單層 radial-gradient mask，移除雙層 mask-composite 與即時 filter 避免撕包卡頓 */
 .pack-rays-fan {
   mix-blend-mode: screen;
-  -webkit-mask-image:
-    radial-gradient(ellipse 56% 78% at 50% 62%, #000 0%, rgba(0, 0, 0, 0.72) 48%, transparent 82%),
-    linear-gradient(to top, transparent 0%, #000 22%, #000 72%, transparent 100%);
-  -webkit-mask-composite: source-in;
-  mask-image:
-    radial-gradient(ellipse 56% 78% at 50% 62%, #000 0%, rgba(0, 0, 0, 0.72) 48%, transparent 82%),
-    linear-gradient(to top, transparent 0%, #000 22%, #000 72%, transparent 100%);
-  mask-composite: intersect;
+  transform: translate3d(-50%, 0, 0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  -webkit-mask-image: radial-gradient(ellipse 54% 68% at 50% 56%,
+      #000 0%,
+      rgba(0, 0, 0, 0.82) 42%,
+      rgba(0, 0, 0, 0.34) 68%,
+      transparent 90%);
+  mask-image: radial-gradient(ellipse 54% 68% at 50% 56%,
+      #000 0%,
+      rgba(0, 0, 0, 0.82) 42%,
+      rgba(0, 0, 0, 0.34) 68%,
+      transparent 90%);
+}
+
+.pack-rays-fan-anim {
+  will-change: transform, opacity;
+  animation: packRaysFan 0.88s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .pack-rays-fan-ssr {
-  filter: saturate(1.18) brightness(1.08);
+  opacity: 1;
 }
 
 .pack-open-lip-reveal {
@@ -1057,9 +1071,12 @@
 
 .pack-drop-support {
   will-change: transform, opacity;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
   animation: packDropSupport 0.68s cubic-bezier(0.32, 0, 0.67, 0.8) forwards;
 }
 
+/* 保留畀集卡本 Pop-out 彈窗使用 */
 @keyframes cardPopoutIn {
   0% {
     opacity: 0;
@@ -1078,6 +1095,8 @@
 
 .pack-carousel-slot {
   will-change: transform;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
   -webkit-transform-style: flat;
   transform-style: flat;
 }

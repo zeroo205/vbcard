@@ -1,13 +1,31 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { getCardLevelLabel } from "../config/cardAssets.js";
 import CardFrame from "./CardFrame.jsx";
 
 export default function CardLightbox({ card, count = 0, onClose }) {
-  const [isLandscape, setIsLandscape] = useState(false);
+  const cardKey = card?.id ?? card?.image ?? null;
+  const [orientationState, setOrientationState] = useState({
+    cardKey: null,
+    isLandscape: false,
+  });
 
-  useEffect(() => {
-    setIsLandscape(false);
-  }, [card]);
+  const isLandscape =
+    cardKey !== null &&
+    orientationState.cardKey === cardKey &&
+    orientationState.isLandscape;
+
+  const handleOrientationChange = useCallback(
+    (isLand) => {
+      if (cardKey === null) return;
+      const nextIsLand = Boolean(isLand);
+      setOrientationState((prev) =>
+        prev.cardKey === cardKey && prev.isLandscape === nextIsLand
+          ? prev
+          : { cardKey, isLandscape: nextIsLand }
+      );
+    },
+    [cardKey]
+  );
 
   useEffect(() => {
     if (!card) return;
@@ -38,8 +56,11 @@ export default function CardLightbox({ card, count = 0, onClose }) {
             locked={count === 0}
             variant="full"
             adaptiveAspect
-            onOrientationChange={setIsLandscape}
-            onClick={onClose}
+            onOrientationChange={handleOrientationChange}
+            onClick={(e) => {
+              e?.stopPropagation?.();
+              onClose();
+            }}
           />
         </div>
 

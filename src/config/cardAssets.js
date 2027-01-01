@@ -34,6 +34,17 @@ export const PACK_ASSETS = {
 // 可選自訂卡背圖片路徑（若檔案不存在會自動顯示預設 CSS 星空卡背）
 export const CARD_BACK_IMAGE = "/assets/packs/card-back.png";
 
+// 卡包分層視覺素材（封面箔面統一沿用 PACK_ASSETS[1].coverImage）
+export const PACK_LAYER_ASSETS = {
+  topStrip: "/assets/packs/pack-top-strip.jpg",
+  centerSeam: "/assets/packs/pack-center-seam.jpg",
+  lightRays: "/assets/packs/pack-light-rays.png",
+};
+
+// 橫版圖片長闊比門檻（統一供 CardFrame、PackOpener 及 CardLightbox 使用）
+export const LANDSCAPE_RATIO_THRESHOLD = 1.05;
+
+
 /**
  * 各 Level / 稀有度邊框與字樣設定
  * - frameClass: 對應 src/index.css 嘅自訂 CSS 邊框 class（可純 CSS 調整特效）
