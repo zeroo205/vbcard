@@ -1053,8 +1053,12 @@
 }
 
 .pack-carousel-slot {
-  transform: translateZ(0);
-  -webkit-transform: translateZ(0);
+  will-change: transform;
+  -webkit-transform-style: flat;
+  transform-style: flat;
+  transform: perspective(1200px) translateZ(0);
+  -webkit-transform: perspective(1200px) translateZ(0);
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
 }
+

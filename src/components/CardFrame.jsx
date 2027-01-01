@@ -1,4 +1,10 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { Lock } from "lucide-react";
 import {
   getCardImageSources,
@@ -20,11 +26,15 @@ const IDLE_SHEEN_STYLE = {
     "radial-gradient(circle at 50% 50%, rgba(255,255,255,0.38) 0%, rgba(255,242,208,0.2) 16%, rgba(246,216,238,0.12) 28%, rgba(202,232,255,0.12) 40%, transparent 56%), linear-gradient(124deg, transparent 38%, rgba(255,244,214,0.1) 45%, rgba(255,255,255,0.22) 50%, rgba(212,238,255,0.12) 55%, transparent 62%)",
 };
 
+// 按實際圖片 URL 記住已讀出嘅真實比例，避免 pop out 首幀閃成直版
+const cardRatioCache = new Map();
+
 export default function CardFrame({
   card,
   count,
   locked = false,
   compact = false,
+  disableTilt = false,
   variant = "thumb",
   fitMode = "cover",
   adaptiveAspect = false,
@@ -39,30 +49,75 @@ export default function CardFrame({
       ? card.fullUrl || derived.primary
       : card.thumbUrl || derived.primary;
   const fallback = derived.fallback;
-  const [imgSrc, setImgSrc] = useState(primary);
-  const [imgError, setImgError] = useState(false);
+
+  const [sourceState, setSourceState] = useState({
+    primary,
+    imgSrc: primary,
+    imgError: false,
+  });
+
+  // primary 改變時於 render 階段即時同步，避免閃一格舊圖或舊比例
+  const imgSrc = sourceState.primary === primary ? sourceState.imgSrc : primary;
+  const imgError =
+    sourceState.primary === primary ? sourceState.imgError : false;
+
   const [overlayError, setOverlayError] = useState(false);
-  const [naturalRatio, setNaturalRatio] = useState(null);
+  const [ratioState, setRatioState] = useState(() => ({
+    src: primary,
+    ratio: cardRatioCache.get(primary) ?? null,
+  }));
+
+  const naturalRatio =
+    (ratioState.src === imgSrc ? ratioState.ratio : null) ??
+    cardRatioCache.get(imgSrc) ??
+    null;
 
   const rootRef = useRef(null);
+  const imgRef = useRef(null);
   const sheenRef = useRef(null);
   const ambientRef = useRef(null);
   const rafRef = useRef(0);
   const clearTimerRef = useRef(0);
   const activeRef = useRef(false);
   const pointerRef = useRef({ x: 0, y: 0, isTouch: false });
+  const onOrientationChangeRef = useRef(onOrientationChange);
+  onOrientationChangeRef.current = onOrientationChange;
 
   useEffect(() => {
-    setImgSrc(primary);
-    setImgError(false);
-    setNaturalRatio(null);
+    setSourceState((prev) =>
+      prev.primary === primary
+        ? prev
+        : { primary, imgSrc: primary, imgError: false }
+    );
   }, [primary]);
+
+  const recordRatio = useCallback((src, naturalWidth, naturalHeight) => {
+    if (!src || naturalWidth <= 0 || naturalHeight <= 0) return;
+    const ratio = naturalWidth / naturalHeight;
+    cardRatioCache.set(src, ratio);
+    setRatioState((prev) =>
+      prev.src === src && prev.ratio === ratio ? prev : { src, ratio }
+    );
+    if (onOrientationChangeRef.current) {
+      onOrientationChangeRef.current(naturalWidth > naturalHeight);
+    }
+  }, []);
+
+  // 若大圖已經喺瀏覽器 cache，喺首幀繪製前同步讀取真實長闊比
+  useLayoutEffect(() => {
+    const img = imgRef.current;
+    if (!img || !img.complete) return;
+    if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+      recordRatio(imgSrc, img.naturalWidth, img.naturalHeight);
+    }
+  }, [imgSrc, recordRatio]);
 
   const frameCfg = RARITY_FRAME_CONFIG[card.rarity] || RARITY_FRAME_CONFIG.R;
   const levelLabel = getCardLevelLabel(card);
   const isSSR = card.rarity === "SSR";
-  const enableTilt = !locked && !compact;
+  const enableTilt = !locked && !compact && !disableTilt;
   const showSSRFoil = isSSR && !locked && !compact;
+  const waitingAdaptiveRatio = adaptiveAspect && !naturalRatio && !imgError;
 
   const resetTilt = useCallback((instant = false) => {
     if (rafRef.current) {
@@ -204,9 +259,9 @@ export default function CardFrame({
 
   function handleImageError() {
     if (imgSrc !== fallback && fallback) {
-      setImgSrc(fallback);
+      setSourceState({ primary, imgSrc: fallback, imgError: false });
     } else {
-      setImgError(true);
+      setSourceState({ primary, imgSrc, imgError: true });
     }
   }
 
@@ -233,9 +288,13 @@ export default function CardFrame({
       }
       className={`group relative select-none ${
         compact ? "rounded-[6px] p-[2px]" : "rounded-[8px] p-[3.5px]"
-      } ${locked ? "opacity-75" : ""} ${
-        onClick ? "cursor-pointer" : ""
-      } ${frameCfg.frameClass} ${className}`}
+      } ${
+        waitingAdaptiveRatio
+          ? "pointer-events-none opacity-0"
+          : locked
+            ? "opacity-75"
+            : "opacity-100 transition-opacity duration-150"
+      } ${onClick ? "cursor-pointer" : ""} ${frameCfg.frameClass} ${className}`}
     >
       <div
         style={
@@ -244,30 +303,30 @@ export default function CardFrame({
             : undefined
         }
         className={`relative w-full overflow-hidden bg-slate-950 ${
-          adaptiveAspect && naturalRatio ? "" : "aspect-[3/4]"
+          adaptiveAspect && !imgError ? "" : "aspect-[3/4]"
         } ${
           compact ? "rounded-[4px]" : "rounded-[5px]"
         } ring-1 ring-inset ring-white/30`}
       >
         {!imgError ? (
           <img
+            ref={imgRef}
             src={imgSrc}
             alt={card.name}
             draggable={false}
             onLoad={(e) => {
               const { naturalWidth, naturalHeight } = e.currentTarget;
-              if (naturalWidth > 0 && naturalHeight > 0) {
-                setNaturalRatio(naturalWidth / naturalHeight);
-                if (onOrientationChange) {
-                  onOrientationChange(naturalWidth > naturalHeight);
-                }
-              }
+              recordRatio(imgSrc, naturalWidth, naturalHeight);
             }}
             onError={handleImageError}
-            className={`h-full w-full ${
-              fitMode === "contain" && !adaptiveAspect
-                ? "object-contain bg-slate-950"
-                : "object-cover"
+            className={`w-full ${
+              adaptiveAspect && !naturalRatio
+                ? "h-auto"
+                : `h-full ${
+                    fitMode === "contain" && !adaptiveAspect
+                      ? "object-contain bg-slate-950"
+                      : "object-cover"
+                  }`
             } ${
               locked
                 ? "scale-110 blur-md grayscale brightness-[0.26] contrast-125"

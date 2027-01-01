@@ -118,17 +118,16 @@ function getCarouselSlotLayout(slotIdx, degOffset, radius) {
   const s = CAROUSEL_SCALE * projScale;
   const ry = -Math.sin(rad) * 26;
   const depthNorm = (Math.cos(rad) + 1) / 2; // 1 = front, 0 = back
-  const opacity = 0.28 + 0.72 * Math.pow(depthNorm, 1.55);
   const zIndex = Math.round(depthNorm * 100);
   const shift = Math.sin(rad) * 46;
-  const veilOp = Math.min(0.65, (1 - depthNorm) * 0.72);
+  const veilOp = Math.min(0.76, (1 - depthNorm) * 0.85);
 
   return {
-    transform: `translate3d(${screenX.toFixed(1)}px, ${(
+    transform: `perspective(1200px) translate3d(${screenX.toFixed(1)}px, ${(
       (1 - depthNorm) *
       10
     ).toFixed(1)}px, 0) scale(${s.toFixed(4)}) rotateY(${ry.toFixed(1)}deg)`,
-    opacity: opacity.toFixed(3),
+    opacity: "1",
     zIndex: String(zIndex),
     foilTransform: `translate3d(${shift.toFixed(1)}%, 0, 0)`,
     veilOpacity: veilOp.toFixed(3),
@@ -308,7 +307,7 @@ function PackTopStrip({
   return (
     <div
       onClick={onTopStripTap}
-      className={`relative z-30 flex h-11 w-full flex-col justify-between overflow-hidden rounded-t-[4px] border-x border-t bg-gradient-to-b from-emerald-500 via-emerald-600 to-emerald-800 sm:h-12 ${borderClass} ${isTearing ? "pack-header-strip-fly" : ""
+      className={`relative z-30 flex h-11 w-full shrink-0 flex-col justify-between overflow-hidden rounded-t-[4px] border-x border-t bg-gradient-to-b from-emerald-500 via-emerald-600 to-emerald-800 sm:h-12 ${borderClass} ${isTearing ? "pack-header-strip-fly" : ""
         }`}
     >
       {!topStripErr ? (
@@ -316,7 +315,14 @@ function PackTopStrip({
           src={PACK_LAYER_ASSETS.topStrip}
           alt=""
           draggable={false}
+          loading="eager"
+          decoding="sync"
           onError={onTopStripErr}
+          style={{
+            transform: "translateZ(0)",
+            backfaceVisibility: "hidden",
+            WebkitBackfaceVisibility: "hidden",
+          }}
           className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
         />
       ) : (
@@ -345,7 +351,7 @@ function PackTopStrip({
 
       <div
         aria-hidden="true"
-        className="relative z-20 h-[2.5px] w-full bg-gradient-to-r from-cyan-200/80 via-white/95 to-emerald-200/85"
+        className="relative z-20 h-[2px] w-full bg-gradient-to-r from-cyan-200/80 via-white/95 to-emerald-200/85"
       />
     </div>
   );
@@ -489,7 +495,14 @@ function FoilPackVisual({
     : BLIND_PACK_STYLE.borderGlow;
 
   return (
-    <div className="relative h-full w-full">
+    <div className="relative flex h-full w-full flex-col">
+      {!isTearing && !isDropping && !hideTopStrip ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-0 rounded-[4px] bg-emerald-950"
+        />
+      ) : null}
+
       {showAura && showSSR && !isDropping ? (
         <div
           aria-hidden="true"
@@ -509,7 +522,7 @@ function FoilPackVisual({
           />
 
           {!isTearing ? (
-            <div className="relative z-40 h-0 w-full">
+            <div className="relative z-40 h-0 w-full shrink-0">
               <div
                 className={`w-full border-t-[2px] border-dashed ${showSSR
                   ? "animate-pulse border-amber-200"
@@ -541,7 +554,7 @@ function FoilPackVisual({
           ) : null}
         </>
       ) : (
-        <div className="h-11 w-full sm:h-12" />
+        <div className="h-11 w-full shrink-0 sm:h-12" />
       )}
 
       {isTearing || isDropping ? (
@@ -552,7 +565,7 @@ function FoilPackVisual({
       ) : null}
 
       <div
-        className={`relative z-20 flex h-[calc(100%-2.75rem)] w-full flex-col items-center justify-between overflow-hidden rounded-b-[4px] border-x border-b bg-gradient-to-br sm:h-[calc(100%-3rem)] ${BLIND_PACK_STYLE.gradient} ${borderClass} ${showSSR && !isDropping ? "ssr-sheen-clean" : ""
+        className={`relative z-20 flex min-h-0 w-full flex-1 flex-col items-center justify-between overflow-hidden rounded-b-[4px] border-x border-b bg-emerald-950 bg-gradient-to-br ${BLIND_PACK_STYLE.gradient} ${borderClass} ${showSSR && !isDropping ? "ssr-sheen-clean" : ""
           } ${isTearing || isDropping ? "border-t-0" : ""}`}
       >
         {!bodyImgFailed ? (
@@ -560,7 +573,14 @@ function FoilPackVisual({
             src={bodyCoverSrc}
             alt="卡包"
             draggable={false}
+            loading="eager"
+            decoding="sync"
             onError={() => onAssetError?.("bodyFoil")}
+            style={{
+              transform: "translateZ(0)",
+              backfaceVisibility: "hidden",
+              WebkitBackfaceVisibility: "hidden",
+            }}
             className="absolute inset-0 h-full w-full object-cover object-center"
           />
         ) : null}
@@ -568,21 +588,23 @@ function FoilPackVisual({
         {!imgErrs.centerSeam ? (
           <div
             aria-hidden="true"
-            style={{
-              WebkitMaskImage:
-                "linear-gradient(to bottom, transparent 0%, #000 5%, #000 95%, transparent 100%)",
-              maskImage:
-                "linear-gradient(to bottom, transparent 0%, #000 5%, #000 95%, transparent 100%)",
-            }}
             className="pointer-events-none absolute inset-y-0 left-1/2 z-[5] w-[11%] -translate-x-1/2 overflow-hidden border-x border-white/35 shadow-[0_0_10px_rgba(0,0,0,0.3)]"
           >
             <img
               src={PACK_LAYER_ASSETS.centerSeam}
               alt=""
               draggable={false}
+              loading="eager"
+              decoding="sync"
               onError={() => onAssetError?.("centerSeam")}
+              style={{
+                transform: "translateZ(0)",
+                backfaceVisibility: "hidden",
+                WebkitBackfaceVisibility: "hidden",
+              }}
               className="h-full w-full object-cover object-center"
             />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/25 via-transparent to-black/25" />
           </div>
         ) : null}
 
@@ -644,15 +666,6 @@ function FoilPackVisual({
           />
         </div>
 
-        {veilRef ? (
-          <div
-            ref={veilRef}
-            aria-hidden="true"
-            style={{ opacity: initialVeilOpacity }}
-            className="pointer-events-none absolute inset-0 z-20 bg-slate-950/60"
-          />
-        ) : null}
-
         <div className="flex-1" />
 
         {bodyImgFailed ? (
@@ -667,13 +680,22 @@ function FoilPackVisual({
         <div className="flex-1" />
 
         <div className="relative z-10 w-full">
-          <div className="h-[1.5px] w-full bg-white/30" />
+          <div className="h-px w-full bg-white/35" />
           <div
-            className="h-3.5 w-full bg-black/30 opacity-85"
+            className="h-3.5 w-full bg-emerald-950/75"
             style={{ backgroundImage: crimpBg }}
           />
         </div>
       </div>
+
+      {veilRef ? (
+        <div
+          ref={veilRef}
+          aria-hidden="true"
+          style={{ opacity: initialVeilOpacity }}
+          className="pointer-events-none absolute inset-0 z-50 rounded-[4px] bg-slate-950/80"
+        />
+      ) : null}
     </div>
   );
 }
@@ -712,10 +734,11 @@ function FlipRevealCard({
     dx: 0,
     dy: 0,
     mode: "idle",
-    startedOnCard: false,
   });
   const rafRef = useRef(0);
   const swipeTimerRef = useRef(0);
+  const suppressClickRef = useRef(false);
+  const suppressTimerRef = useRef(0);
   const transitioningRef = useRef(false);
 
   const isSSR = card.rarity === "SSR";
@@ -759,6 +782,7 @@ function FlipRevealCard({
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
       if (swipeTimerRef.current) clearTimeout(swipeTimerRef.current);
+      if (suppressTimerRef.current) clearTimeout(suppressTimerRef.current);
     };
   }, []);
 
@@ -956,7 +980,12 @@ function FlipRevealCard({
   });
 
   function handlePointerDown(e) {
-    if (transitioningRef.current) return;
+    if (transitioningRef.current || pointerStateRef.current.active) return;
+    if (suppressTimerRef.current) {
+      clearTimeout(suppressTimerRef.current);
+      suppressTimerRef.current = 0;
+    }
+    suppressClickRef.current = false;
     pointerStateRef.current = {
       active: true,
       pointerId: e.pointerId,
@@ -966,13 +995,12 @@ function FlipRevealCard({
       dx: 0,
       dy: 0,
       mode: "idle",
-      startedOnCard: Boolean(e.target?.closest?.("[data-card-hit]")),
     };
   }
 
   function handlePointerMove(e) {
     const st = pointerStateRef.current;
-    if (!st.active || transitioningRef.current) return;
+    if (!st.active || st.pointerId !== e.pointerId || transitioningRef.current) return;
     const dx = e.clientX - st.startX;
     const dy = e.clientY - st.startY;
     st.dx = dx;
@@ -980,10 +1008,11 @@ function FlipRevealCard({
 
     if (
       st.mode === "idle" &&
-      Math.abs(dx) > 12 &&
-      Math.abs(dx) >= Math.abs(dy) * 0.85
+      Math.abs(dx) > 16 &&
+      Math.abs(dx) >= Math.abs(dy) * 0.9
     ) {
       st.mode = "swipe";
+      suppressClickRef.current = true;
       try {
         e.currentTarget.setPointerCapture?.(e.pointerId);
       } catch {
@@ -996,38 +1025,36 @@ function FlipRevealCard({
     }
   }
 
-  function finishPointer(canceled = false) {
+  function finishPointer(e, canceled = false) {
     const st = pointerStateRef.current;
     if (!st.active) return;
+    if (e && st.pointerId !== null && e.pointerId !== st.pointerId) return;
     st.active = false;
     if (rafRef.current) {
       cancelAnimationFrame(rafRef.current);
       rafRef.current = 0;
     }
 
-    const { dx, dy, mode, startTime, startedOnCard } = st;
+    const { dx, mode, startTime } = st;
     const dt = Math.max(1, performance.now() - startTime);
     const vx = dx / dt;
 
-    if (!canceled && mode === "idle" && Math.hypot(dx, dy) < 12) {
-      if (!startedOnCard) return;
-      if (!flipped) {
-        setFlipped(true);
-        if (onFlip) onFlip();
-      } else if (onCardClick) {
-        onCardClick(card);
-      }
-      return;
-    }
+    if (mode === "swipe") {
+      if (suppressTimerRef.current) clearTimeout(suppressTimerRef.current);
+      suppressTimerRef.current = window.setTimeout(() => {
+        suppressClickRef.current = false;
+        suppressTimerRef.current = 0;
+      }, 320);
 
-    if (!canceled && mode === "swipe" && canGoNext) {
-      if (dx <= -72 || (vx < -0.36 && dx < -28)) {
-        triggerSwipeNext("left");
-        return;
-      }
-      if (dx >= 72 || (vx > 0.36 && dx > 28)) {
-        triggerSwipeNext("right");
-        return;
+      if (!canceled && canGoNext) {
+        if (dx <= -72 || (vx < -0.36 && dx < -28)) {
+          triggerSwipeNext("left");
+          return;
+        }
+        if (dx >= 72 || (vx > 0.36 && dx > 28)) {
+          triggerSwipeNext("right");
+          return;
+        }
       }
     }
 
@@ -1040,19 +1067,45 @@ function FlipRevealCard({
     resetSideCards(true);
   }
 
+  function handleCardClick() {
+    if (transitioningRef.current) return;
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false;
+      return;
+    }
+    if (!flipped) {
+      setFlipped(true);
+      if (onFlip) onFlip();
+    } else if (onCardClick) {
+      onCardClick(card);
+    }
+  }
+
   return (
     <div
       ref={cardWrapRef}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
-      onPointerUp={() => finishPointer(false)}
-      onPointerCancel={() => finishPointer(true)}
+      onPointerUp={(e) => finishPointer(e, false)}
+      onPointerCancel={(e) => finishPointer(e, true)}
       style={{ touchAction: "pan-y" }}
       className="relative flex h-full w-full items-center justify-center select-none"
     >
       <div
         data-card-hit="true"
-        style={cardDisplayWidth ? { width: `${cardDisplayWidth}px` } : undefined}
+        role="button"
+        tabIndex={0}
+        onClick={handleCardClick}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            handleCardClick();
+          }
+        }}
+        style={{
+          ...(cardDisplayWidth ? { width: `${cardDisplayWidth}px` } : {}),
+          WebkitTapHighlightColor: "transparent",
+        }}
         className={`perspective-1200 relative z-10 cursor-pointer ${skipRevealAnim ? "" : "transition-[width] duration-500 "
           }${cardDisplayWidth ? "" : "w-56 sm:w-64"}`}
       >
@@ -1138,7 +1191,7 @@ function FlipRevealCard({
 
         <div
           style={skipRevealAnim ? { transform: "rotateY(180deg)" } : undefined}
-          className={`preserve-3d relative w-full ${flipClass}`}
+          className={`preserve-3d pointer-events-none relative w-full ${flipClass}`}
         >
           <div
             aria-hidden="true"
@@ -1187,6 +1240,7 @@ function FlipRevealCard({
                   card={card}
                   variant="full"
                   adaptiveAspect
+                  disableTilt
                   playRevealFlash={flipped && !skipRevealAnim && isSSR}
                   onOrientationChange={handleCardOrientation}
                   className="w-full"
@@ -1306,10 +1360,10 @@ export default function PackOpener({
         const layout = getCarouselSlotLayout(i, degOffset, radius);
 
         slotEl.style.transition = animated
-          ? `transform 560ms ${RESET_EASE}, opacity 480ms ease`
+          ? `transform 560ms ${RESET_EASE}`
           : "none";
         slotEl.style.transform = layout.transform;
-        slotEl.style.opacity = layout.opacity;
+        slotEl.style.opacity = "1";
         slotEl.style.zIndex = layout.zIndex;
 
         const foilEl = foilRefs.current[i];
@@ -1457,7 +1511,7 @@ export default function PackOpener({
 
       if (i === slotIdx) {
         slotEl.style.transition = `transform ${ZOOM_DURATION_MS}ms ${RESET_EASE}, opacity 300ms ease`;
-        slotEl.style.transform = `translate3d(0px, ${PACK_ZOOM_Y_PCT}%, 0) scale(${zoomScale}) rotateY(0deg)`;
+        slotEl.style.transform = `perspective(1200px) translate3d(0px, ${PACK_ZOOM_Y_PCT}%, 0) scale(${zoomScale}) rotateY(0deg)`;
         slotEl.style.opacity = "1";
         slotEl.style.zIndex = "150";
       } else {
@@ -1465,7 +1519,7 @@ export default function PackOpener({
         const otherNorm = (((otherRel + 180) % 360) + 360) % 360 - 180;
         const pushDir = otherNorm >= 0 ? 1 : -1;
         slotEl.style.transition = `transform ${ZOOM_DURATION_MS}ms ${RESET_EASE}, opacity 280ms ease`;
-        slotEl.style.transform = `translate3d(${pushDir * 240}px, 18px, 0) scale(0.45) rotateY(${-pushDir * 35}deg)`;
+        slotEl.style.transform = `perspective(1200px) translate3d(${pushDir * 240}px, 18px, 0) scale(0.45) rotateY(${-pushDir * 35}deg)`;
         slotEl.style.opacity = "0";
       }
 
@@ -1586,7 +1640,7 @@ export default function PackOpener({
             onPointerUp={handleCarouselPointerUp}
             onPointerCancel={handleCarouselPointerUp}
             style={{ touchAction: "pan-y" }}
-            className="perspective-1200 relative flex h-full w-full cursor-grab items-center justify-center active:cursor-grabbing"
+            className="relative flex h-full w-full cursor-grab items-center justify-center active:cursor-grabbing"
           >
             {Array.from({ length: PACK_COUNT }).map((_, i) => {
               const initLayout = initialCarouselSlots[i];
@@ -1598,7 +1652,7 @@ export default function PackOpener({
                   }}
                   style={{
                     transform: initLayout.transform,
-                    opacity: initLayout.opacity,
+                    opacity: 1,
                     zIndex: initLayout.zIndex,
                   }}
                   onClick={() => handlePackSlotClick(i)}
@@ -1871,6 +1925,7 @@ export default function PackOpener({
                           card={sideCard}
                           variant="full"
                           adaptiveAspect
+                          disableTilt
                           onOrientationChange={(isLand) =>
                             handleCardMetricsChange(idx, isLand)
                           }
