@@ -40,7 +40,7 @@ const RESET_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 const ZOOM_DURATION_MS = 520;
 const TEAR_DURATION_MS = 920;
 const EMERGE_DURATION_MS = 680;
-const SWIPE_DURATION_MS = 320;
+const SWIPE_DURATION_MS = 460;
 const SLIDE_OFFSET_X = 320;
 // 翻開階段：左右撥開後當前卡向上輕掀並淡出飛走（唔再疊喺兩側底）
 const REVEAL_EXIT_LEFT = {
@@ -198,7 +198,6 @@ function getImageMetricsFromEl(containerEl) {
 function getCardDisplayWidth(metrics, isWide) {
   const ratio = metrics?.ratio;
   const isLandscape = Boolean(metrics?.isLandscape);
-  // 依圖片本身寬高比貼合舞台安全範圍（橫圖橫版、直圖直版、方圖方版，避免爆框或裁走）
   if (typeof ratio === "number" && Number.isFinite(ratio) && ratio > 0) {
     if (isLandscape || ratio > 1.05) {
       const maxW = isWide ? 320 : 288;
@@ -312,7 +311,6 @@ function PackTopStrip({
       className={`relative z-30 flex h-11 w-full flex-col justify-between overflow-hidden rounded-t-[4px] border-x border-t bg-gradient-to-b from-emerald-500 via-emerald-600 to-emerald-800 sm:h-12 ${borderClass} ${isTearing ? "pack-header-strip-fly" : ""
         }`}
     >
-      {/* 綠色壓紋封頭貼圖（載入失敗自動退回 CSS 壓紋底） */}
       {!topStripErr ? (
         <img
           src={PACK_LAYER_ASSETS.topStrip}
@@ -328,7 +326,6 @@ function PackTopStrip({
         />
       )}
 
-      {/* 立體圓筒明暗 */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 z-10"
@@ -346,7 +343,6 @@ function PackTopStrip({
         ) : null}
       </div>
 
-      {/* 封頭底緣白藍亮線（貼近實物撕口線條） */}
       <div
         aria-hidden="true"
         className="relative z-20 h-[2.5px] w-full bg-gradient-to-r from-cyan-200/80 via-white/95 to-emerald-200/85"
@@ -355,7 +351,6 @@ function PackTopStrip({
   );
 }
 
-// 撕開卡包後方嘅無遮罩自然柔光＋扇形彩虹光束（位於卡包主體後面，絕無方形硬邊）
 function PackTearBackGlow({
   zoomScale,
   showSSR = false,
@@ -377,20 +372,16 @@ function PackTearBackGlow({
         }}
         className="relative aspect-[3/4.35] w-64 sm:w-72"
       >
-        {/* SSR 柔和香檳金呼吸光暈（獨立於遮罩之外，邊緣零裁切） */}
         {showSSR ? (
           <div className="ssr-pack-aura absolute -inset-10 rounded-full" />
         ) : null}
 
-        {/* 撕開瞬間：向上扇形彩虹光束＋自然環境漫射光 */}
         {isTearing ? (
           <div className="pointer-events-none absolute inset-x-0 top-11 h-0 overflow-visible sm:top-12">
-            {/* 外層空氣感大範圍散射光暈 */}
             <div
               className={`pack-natural-wash absolute left-1/2 -ml-[230px] -top-[195px] h-[360px] w-[460px] ${showSSR ? "pack-natural-wash-ssr" : ""
                 }`}
             />
-            {/* 向上扇形彩虹光束貼圖（置中＋遮罩羽化消除方形邊界） */}
             {!lightRaysErr ? (
               <img
                 src={PACK_LAYER_ASSETS.lightRays}
@@ -408,7 +399,6 @@ function PackTearBackGlow({
   );
 }
 
-// 撕開卡包前方嘅無遮罩圖層：飛走綠色封頭＋橫向閃電切光＋裂口過渡圖＋微光塵點
 function PackTearFrontOverlay({
   zoomScale,
   showSSR = false,
@@ -428,7 +418,6 @@ function PackTearFrontOverlay({
         }}
         className="relative aspect-[3/4.35] w-64 sm:w-72"
       >
-        {/* 向右上方翻掀飛走嘅綠色壓紋封頭（唔受 pack-half-mask 裁切） */}
         <PackTopStrip
           showSSR={showSSR}
           isTearing
@@ -436,7 +425,6 @@ function PackTearFrontOverlay({
           onTopStripErr={onTopStripErr}
         />
 
-        {/* 袋口縫隙柔光＋飄散微光塵點（移除多餘裂口圖與橫向切光帶） */}
         <div className="pointer-events-none absolute inset-x-0 top-11 h-0 overflow-visible sm:top-12">
           <div
             className={`pack-natural-seam absolute left-1/2 -ml-[145px] -top-[28px] h-[56px] w-[290px] ${showSSR ? "pack-natural-seam-ssr" : ""
@@ -502,7 +490,6 @@ function FoilPackVisual({
 
   return (
     <div className="relative h-full w-full">
-      {/* 旋轉揀包／放大時嘅 SSR 光暈 */}
       {showAura && showSSR && !isDropping ? (
         <div
           aria-hidden="true"
@@ -510,7 +497,6 @@ function FoilPackVisual({
         />
       ) : null}
 
-      {/* 頂部綠色壓紋封頭（tearing 時移去無遮罩圖層飛走，呢度保留佔位避免袋身跳位） */}
       {!isDropping && !hideTopStrip ? (
         <>
           <PackTopStrip
@@ -522,7 +508,6 @@ function FoilPackVisual({
             onTopStripTap={onTopStripTap}
           />
 
-          {/* 虛線撕開位＋即時滑動切口光條 */}
           {!isTearing ? (
             <div className="relative z-40 h-0 w-full">
               <div
@@ -531,7 +516,6 @@ function FoilPackVisual({
                   : "border-white/80"
                   }`}
               />
-              {/* 切割進度條（純 scaleX GPU 動畫，零 layout 重算） */}
               <div
                 ref={tearBarRef}
                 aria-hidden="true"
@@ -560,7 +544,6 @@ function FoilPackVisual({
         <div className="h-11 w-full sm:h-12" />
       )}
 
-      {/* 撕開後改用細彩虹反光邊，避免鋁箔撕口貼圖產生硬邊與斷裂 */}
       {isTearing || isDropping ? (
         <div
           aria-hidden="true"
@@ -568,12 +551,10 @@ function FoilPackVisual({
         />
       ) : null}
 
-      {/* 卡包主體封面 */}
       <div
         className={`relative z-20 flex h-[calc(100%-2.75rem)] w-full flex-col items-center justify-between overflow-hidden rounded-b-[4px] border-x border-b bg-gradient-to-br sm:h-[calc(100%-3rem)] ${BLIND_PACK_STYLE.gradient} ${borderClass} ${showSSR && !isDropping ? "ssr-sheen-clean" : ""
           } ${isTearing || isDropping ? "border-t-0" : ""}`}
       >
-        {/* 鋁箔潑墨袋身底圖 */}
         {!bodyImgFailed ? (
           <img
             src={bodyCoverSrc}
@@ -584,7 +565,6 @@ function FoilPackVisual({
           />
         ) : null}
 
-        {/* 直立銀白 ACAN 中縫條（喺金屬掃光層底下，旋轉時反光會自然掃過中縫） */}
         {!imgErrs.centerSeam ? (
           <div
             aria-hidden="true"
@@ -606,7 +586,6 @@ function FoilPackVisual({
           </div>
         ) : null}
 
-        {/* 撕開後袋內向上溢出映亮封口嘅柔光 */}
         {isTearing ? (
           <div
             aria-hidden="true"
@@ -614,7 +593,6 @@ function FoilPackVisual({
               }`}
           />
         ) : null}
-        {/* 僅當弧形袋口 PNG 載入失敗時，退回原有彩虹反光幼邊 */}
         {(isTearing || isDropping) && imgErrs.openLip ? (
           <div
             aria-hidden="true"
@@ -622,7 +600,6 @@ function FoilPackVisual({
           />
         ) : null}
 
-        {/* 立體枕頭鋁箔體積陰影與兩側高光脊線 */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 z-10"
@@ -648,7 +625,6 @@ function FoilPackVisual({
           className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-6 bg-gradient-to-t from-black/32 to-transparent"
         />
 
-        {/* 旋轉／居中動態鋁箔反光掃帶（純 GPU translate3d） */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 z-10 overflow-hidden"
@@ -668,7 +644,6 @@ function FoilPackVisual({
           />
         </div>
 
-        {/* 旋轉景深遮罩層（取代高耗能 filter: blur） */}
         {veilRef ? (
           <div
             ref={veilRef}
@@ -680,7 +655,6 @@ function FoilPackVisual({
 
         <div className="flex-1" />
 
-        {/* 僅喺袋身底圖載入失敗時顯示後備標誌，避免遮住 ACAN 中縫 */}
         {bodyImgFailed ? (
           <div className="relative z-10 mx-4 flex flex-col items-center rounded-xl border border-white/30 bg-slate-950/55 px-5 py-4 text-center shadow-lg">
             <Sparkles className="h-8 w-8 text-amber-200" />
@@ -692,7 +666,6 @@ function FoilPackVisual({
 
         <div className="flex-1" />
 
-        {/* 底部鋁箔壓紋封口 */}
         <div className="relative z-10 w-full">
           <div className="h-[1.5px] w-full bg-white/30" />
           <div
@@ -729,7 +702,7 @@ function FlipRevealCard({
 
   const cardWrapRef = useRef(null);
   const cardFrameBoxRef = useRef(null);
-  const dragDirRef = useRef(null); // "left" | "right" | null
+  const dragDirRef = useRef(null);
   const pointerStateRef = useRef({
     active: false,
     pointerId: null,
@@ -738,7 +711,7 @@ function FlipRevealCard({
     startTime: 0,
     dx: 0,
     dy: 0,
-    mode: "idle", // "idle" | "swipe"
+    mode: "idle",
     startedOnCard: false,
   });
   const rafRef = useRef(0);
@@ -747,7 +720,6 @@ function FlipRevealCard({
 
   const isSSR = card.rarity === "SSR";
   const isSR = card.rarity === "SR";
-  // 合併外部已記錄嘅比例同即時偵測結果，防止 remount 時重設返直版
   const resolvedMetrics = useMemo(() => {
     const isLandscape =
       Boolean(initialMetrics?.isLandscape) ||
@@ -817,7 +789,6 @@ function FlipRevealCard({
     }
   }, []);
 
-  // 快取圖片未必重新觸發 onLoad，掛載後即時讀取實際 naturalWidth / naturalHeight
   useLayoutEffect(() => {
     const metrics = getImageMetricsFromEl(cardFrameBoxRef.current);
     if (metrics) {
@@ -856,7 +827,7 @@ function FlipRevealCard({
 
   function resetSideCards(animated = true) {
     const tr = animated
-      ? `transform 280ms ${RESET_EASE}, opacity 260ms ease`
+      ? `transform 360ms ${RESET_EASE}, opacity 320ms ease`
       : "none";
     const nextEl = canGoNext ? nextCardRef?.current : null;
     const restTarget =
@@ -946,7 +917,7 @@ function FlipRevealCard({
 
     if (el) {
       el.style.willChange = "transform, opacity";
-      el.style.transition = `transform ${SWIPE_DURATION_MS}ms ${RESET_EASE}, opacity 240ms ease`;
+      el.style.transition = `transform ${SWIPE_DURATION_MS}ms ${RESET_EASE}, opacity 320ms ease`;
       el.style.transform = formatOffsetTransform(exitTarget);
       el.style.opacity = String(exitTarget.opacity);
     }
@@ -957,11 +928,10 @@ function FlipRevealCard({
         nextEl.style.transition = "none";
         nextEl.style.transform = formatOffsetTransform(entryStart);
         nextEl.style.opacity = String(entryStart.opacity);
-        // 強制 reflow 確保由對應方向滑入而唔會橫越畫面閃跳
         void nextEl.offsetWidth;
       }
       nextEl.style.zIndex = isBrowsing ? "19" : "17";
-      nextEl.style.transition = `transform ${SWIPE_DURATION_MS}ms ${RESET_EASE}, opacity 240ms ease`;
+      nextEl.style.transition = `transform ${SWIPE_DURATION_MS}ms ${RESET_EASE}, opacity 320ms ease`;
       nextEl.style.transform = "translate3d(0px, 0px, 0) scale(1) rotate(0deg)";
       nextEl.style.opacity = "1";
     }
@@ -1037,7 +1007,7 @@ function FlipRevealCard({
 
     const { dx, dy, mode, startTime, startedOnCard } = st;
     const dt = Math.max(1, performance.now() - startTime);
-    const vx = dx / dt; // px/ms
+    const vx = dx / dt;
 
     if (!canceled && mode === "idle" && Math.hypot(dx, dy) < 12) {
       if (!startedOnCard) return;
@@ -1051,7 +1021,6 @@ function FlipRevealCard({
     }
 
     if (!canceled && mode === "swipe" && canGoNext) {
-      // 無論向左撥定向右撥，統一係切換去下一張
       if (dx <= -72 || (vx < -0.36 && dx < -28)) {
         triggerSwipeNext("left");
         return;
@@ -1062,10 +1031,9 @@ function FlipRevealCard({
       }
     }
 
-    // Spring back
     const el = cardWrapRef.current;
     if (el) {
-      el.style.transition = `transform 280ms ${RESET_EASE}, opacity 240ms ease`;
+      el.style.transition = `transform 360ms ${RESET_EASE}, opacity 320ms ease`;
       el.style.transform = "translate3d(0, 0, 0)";
       el.style.opacity = "1";
     }
@@ -1088,7 +1056,6 @@ function FlipRevealCard({
         className={`perspective-1200 relative z-10 cursor-pointer ${skipRevealAnim ? "" : "transition-[width] duration-500 "
           }${cardDisplayWidth ? "" : "w-56 sm:w-64"}`}
       >
-        {/* 未翻開 SSR 卡微光呼吸提示／翻開後 SSR·SR 氛圍光暈（緊貼卡片大小） */}
         {!flipped && isSSR ? (
           <div
             aria-hidden="true"
@@ -1106,7 +1073,6 @@ function FlipRevealCard({
           />
         ) : null}
 
-        {/* 拍 1：SSR 爆發型大粒十字星芒 */}
         {flipped && !skipRevealAnim && isSSR ? (
           <div className="pointer-events-none absolute inset-0 z-30">
             {SSR_BURST_STARS.map((st, i) => (
@@ -1128,7 +1094,6 @@ function FlipRevealCard({
           </div>
         ) : null}
 
-        {/* SSR/SR 周邊輕量十字閃星 */}
         {flipped && (isSSR || isSR) ? (
           <div className="pointer-events-none absolute inset-0 z-20">
             {(isSSR ? REVEAL_SPARKLES : SR_SPARKLES).map((sp, i) => (
@@ -1157,7 +1122,6 @@ function FlipRevealCard({
           </div>
         ) : null}
 
-        {/* 拍 2：首次抽中彈出左上角 NEW 徽章 */}
         {flipped && isNew ? (
           <div
             style={
@@ -1172,12 +1136,10 @@ function FlipRevealCard({
           </div>
         ) : null}
 
-        {/* 3D 翻轉主體＋左右金屬厚度側邊條 */}
         <div
           style={skipRevealAnim ? { transform: "rotateY(180deg)" } : undefined}
           className={`preserve-3d relative w-full ${flipClass}`}
         >
-          {/* 右側金屬厚度邊 */}
           <div
             aria-hidden="true"
             style={{
@@ -1191,7 +1153,6 @@ function FlipRevealCard({
             className="pointer-events-none absolute"
           />
 
-          {/* 左側金屬厚度邊 */}
           <div
             aria-hidden="true"
             style={{
@@ -1205,7 +1166,6 @@ function FlipRevealCard({
             className="pointer-events-none absolute"
           />
 
-          {/* 卡背（位於 Z = +2.5px）：翻開後即刻改為 absolute，避免 aspect-[3/4] 鎖死卡面高度 */}
           <div
             style={{ transform: "translateZ(2.5px)" }}
             className={`backface-hidden w-full ${flipped ? "pointer-events-none absolute inset-0" : ""
@@ -1214,7 +1174,6 @@ function FlipRevealCard({
             <CardBackFace showSSRHint={isSSR} showLabel />
           </div>
 
-          {/* 卡面（位於 Z = -2.5px，翻到 180deg 後正向面朝玩家）：翻開後一律由卡面自然比例撐高 */}
           <div
             ref={cardFrameBoxRef}
             onLoadCapture={handleImgLoadCapture}
@@ -1249,7 +1208,6 @@ export default function PackOpener({
   onInspectCard,
   onRevealRarityChange,
 }) {
-  // "selecting" -> "zooming" -> "sealed" -> "tearing" -> "emerging" -> "stack"
   const [phase, setPhase] = useState("selecting");
   const [imgErrs, setImgErrs] = useState({});
   const [selectedSlot, setSelectedSlot] = useState(0);
@@ -1263,7 +1221,6 @@ export default function PackOpener({
       : false
   );
 
-  // Carousel refs（純 GPU 操作，拖動期間零 React re-render）
   const angleRef = useRef(0);
   const slotRefs = useRef([]);
   const foilRefs = useRef([]);
@@ -1278,18 +1235,15 @@ export default function PackOpener({
     moved: false,
   });
 
-  // Sealed tear refs
   const tearStartXRef = useRef(null);
   const tearDraggedRef = useRef(false);
   const tearBarRef = useRef(null);
   const tearSparkRef = useRef(null);
   const heroPackRef = useRef(null);
 
-  // Stack preview & swipe action refs
   const nextCardRef = useRef(null);
   const swipeActionsRef = useRef(null);
 
-  // Timers
   const phaseTimerRef = useRef(0);
 
   const hasSSR = drawnCards.some((c) => c.rarity === "SSR");
@@ -1300,7 +1254,6 @@ export default function PackOpener({
     setImgErrs((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
   }, []);
 
-  // 初始 3D 環狀位置直接喺 render 階段計算，避免首幀閃出疊埋一齊嘅大卡包
   const initialCarouselSlots = useMemo(
     () =>
       Array.from({ length: PACK_COUNT }, (_, i) =>
@@ -1353,7 +1306,7 @@ export default function PackOpener({
         const layout = getCarouselSlotLayout(i, degOffset, radius);
 
         slotEl.style.transition = animated
-          ? `transform 460ms ${RESET_EASE}, opacity 420ms ease`
+          ? `transform 560ms ${RESET_EASE}, opacity 480ms ease`
           : "none";
         slotEl.style.transform = layout.transform;
         slotEl.style.opacity = layout.opacity;
@@ -1362,14 +1315,14 @@ export default function PackOpener({
         const foilEl = foilRefs.current[i];
         if (foilEl) {
           foilEl.style.transition = animated
-            ? `transform 460ms ${RESET_EASE}`
+            ? `transform 560ms ${RESET_EASE}`
             : "none";
           foilEl.style.transform = layout.foilTransform;
         }
 
         const veilEl = veilRefs.current[i];
         if (veilEl) {
-          veilEl.style.transition = animated ? "opacity 420ms ease" : "none";
+          veilEl.style.transition = animated ? "opacity 480ms ease" : "none";
           veilEl.style.opacity = layout.veilOpacity;
         }
       }
@@ -1377,7 +1330,6 @@ export default function PackOpener({
     [radius]
   );
 
-  // useLayoutEffect 同步執行於繪製前，保證尺寸變化或重返揀包畫面都零閃現
   useLayoutEffect(() => {
     if (phase === "selecting") {
       applyCarouselLayout(angleRef.current, false);
@@ -1385,7 +1337,6 @@ export default function PackOpener({
   }, [phase, applyCarouselLayout]);
 
   const handleCardMetricsChange = useCallback((idx, isLand, ratio = null) => {
-    // 鎖定每張卡已確認嘅橫版狀態與原圖寬高比，避免 remount 時被重設成直版或放大裁切
     setCardMetricsMap((prev) => {
       const existing = prev[idx];
       const hasValidRatio =
@@ -1492,13 +1443,11 @@ export default function PackOpener({
     const relDeg = slotIdx * STEP_DEG + angleRef.current;
     const normDeg = (((relDeg + 180) % 360) + 360) % 360 - 180;
 
-    // 點側邊卡包 -> 先旋轉到正中央
     if (Math.abs(normDeg) > 16) {
       snapCarouselTo(angleRef.current - normDeg);
       return;
     }
 
-    // 點正中央卡包 -> Seamless Zoom 到卡包上半部（方便拉撕口）
     setSelectedSlot(slotIdx);
     setPhase("zooming");
 
@@ -1615,7 +1564,6 @@ export default function PackOpener({
     setActiveIndex(nextIdx);
   }
 
-  // 階段 1 & 2：3D 旋轉揀選盲包 + Zoom 到卡包上半部
   if (phase === "selecting" || phase === "zooming") {
     const isZooming = phase === "zooming";
 
@@ -1663,7 +1611,7 @@ export default function PackOpener({
                       handlePackSlotClick(i);
                     }
                   }}
-                  className="absolute aspect-[3/4.35] w-64 cursor-pointer select-none sm:w-72"
+                  className="pack-carousel-slot absolute aspect-[3/4.35] w-64 cursor-pointer select-none sm:w-72"
                 >
                   <FoilPackVisual
                     imgErrs={imgErrs}
@@ -1687,7 +1635,6 @@ export default function PackOpener({
     );
   }
 
-  // 階段 3 & 4 & 5：只露上半部撕包 -> 橫向切光＋扇形彩虹光束 -> 卡包下降同時疊卡扇形升起
   if (phase === "sealed" || phase === "tearing" || phase === "emerging") {
     const isTearing = phase === "tearing";
     const isEmerging = phase === "emerging";
@@ -1708,7 +1655,6 @@ export default function PackOpener({
         </div>
 
         <div className="relative flex h-[392px] w-full max-w-md flex-col items-center sm:h-[436px]">
-          {/* 後方無遮罩光層（SSR 光暈＋向上扇形彩虹光束，絕無方形硬邊） */}
           <PackTearBackGlow
             zoomScale={zoomScale}
             showSSR={hasSSR}
@@ -1718,7 +1664,6 @@ export default function PackOpener({
             onLightRaysErr={() => handleAssetError("lightRays")}
           />
 
-          {/* emerging 階段：對齊 stack 舞台高度，令疊卡升起完畢後無縫交接 */}
           {isEmerging ? (
             <div className="card-stack-emerge pointer-events-none relative z-10 flex h-[304px] w-full items-center justify-center sm:h-[346px]">
               <div className="relative flex w-56 items-center justify-center sm:w-64">
@@ -1764,7 +1709,6 @@ export default function PackOpener({
             </div>
           ) : null}
 
-          {/* 卡包主體圖層（獨立底部漸隱遮罩，維持只露上半部） */}
           <div className="pack-half-mask pointer-events-none absolute inset-0 z-20 flex items-center justify-center overflow-hidden">
             <div
               style={{
@@ -1804,7 +1748,6 @@ export default function PackOpener({
             </div>
           </div>
 
-          {/* 前方無遮罩撕開圖層：飛走綠色封頭＋橫向閃電切光＋裂口過渡圖＋微光塵點 */}
           {isTearing ? (
             <PackTearFrontOverlay
               zoomScale={zoomScale}
@@ -1820,9 +1763,6 @@ export default function PackOpener({
     );
   }
 
-  // 階段 6（stack）：
-  // 1. 無論向左撥定向右撥，統一係切換去下一張小卡
-  // 2. 全部翻開晒之後，撥去下一張會循環返第 1 張（亦可用下方圓點跳轉任意卡）
   const currentCard = drawnCards[activeIndex];
   const behindCount = Math.max(0, drawnCards.length - 1 - activeIndex);
   const allFlipped =
@@ -1861,9 +1801,6 @@ export default function PackOpener({
   const exitLeftOffset = allFlipped ? BROWSE_PREV_REST : REVEAL_EXIT_LEFT;
   const exitRightOffset = allFlipped ? BROWSE_NEXT_REST : REVEAL_EXIT_RIGHT;
 
-  // 收集要預先渲染嘅側邊卡：
-  // - 未全部翻開：只渲染右側剩餘未翻開卡背（最多 9 張，由遠至近排列）
-  // - 全部翻開後：預先渲染下一張（循環）於畫面外，左右撥動都會由對應方向滑入
   const sideIndices = [];
   if (allFlipped) {
     if (nextIdx !== null) sideIndices.push(nextIdx);
@@ -1893,11 +1830,9 @@ export default function PackOpener({
             : "點擊卡背翻開小卡"}
       </div>
 
-      {/* 統一垂直置中嘅舞台（橫直版切換唔會跳位；翻開後唔再疊底） */}
       <div className="relative flex h-[304px] w-full max-w-sm items-center justify-center sm:h-[346px]">
         {currentCard ? (
           <>
-            {/* 未翻開階段：右側剩餘卡背疊卡；全部翻開後：預先準備下一張（跟返原圖比例） */}
             {sideIndices.map((idx) => {
               const rel = idx - activeIndex;
               const offset = allFlipped
@@ -1922,7 +1857,7 @@ export default function PackOpener({
                       transform: formatOffsetTransform(offset),
                       opacity: offset.opacity,
                       zIndex: allFlipped ? 17 : 18 - Math.abs(rel),
-                      transition: `transform ${SWIPE_DURATION_MS}ms ${RESET_EASE}, opacity 240ms ease`,
+                      transition: `transform ${SWIPE_DURATION_MS}ms ${RESET_EASE}, opacity 320ms ease`,
                       ...(sideWidth ? { width: `${sideWidth}px` } : {}),
                     }}
                     className={`relative ${sideWidth ? "" : "w-56 sm:w-64"}`}
@@ -1954,7 +1889,6 @@ export default function PackOpener({
               );
             })}
 
-            {/* 當前最頂層可互動小卡（點擊翻牌／左右撥動統一去下一張／輕觸已翻開卡面放大） */}
             <div className="relative z-20 flex h-full w-full items-center justify-center">
               <FlipRevealCard
                 key={`${currentCard.id}-${activeIndex}`}
@@ -1971,7 +1905,9 @@ export default function PackOpener({
                 exitRightOffset={exitRightOffset}
                 isBrowsing={allFlipped}
                 swipeActionsRef={swipeActionsRef}
-                onCardClick={onInspectCard}
+                onCardClick={(clickedCard) => {
+                  onInspectCard?.(clickedCard);
+                }}
                 onFlip={() => {
                   setFlippedIndices((prev) => ({
                     ...prev,
@@ -1989,7 +1925,6 @@ export default function PackOpener({
         ) : null}
       </div>
 
-      {/* 固定於卡片舞台下方嘅資訊與左右撥按鈕 */}
       {currentCard ? (
         <div className="mt-3 flex min-h-[78px] flex-col items-center gap-1.5 text-center">
           {isCurrentFlipped ? (
@@ -2094,7 +2029,6 @@ export default function PackOpener({
         </div>
       ) : null}
 
-      {/* 進度指示（全部翻開後先可以點選跳轉瀏覽其他卡） */}
       {drawnCards.length > 1 ? (
         <div className="mt-1 flex items-center gap-2">
           <div className="flex gap-1.5">
@@ -2146,6 +2080,7 @@ export default function PackOpener({
           收好小卡
         </button>
       ) : null}
+
     </div>
   );
 }

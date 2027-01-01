@@ -203,10 +203,10 @@
 @keyframes packFloat {
   0%,
   100% {
-    transform: translate3d(0, 0, 0) rotate(-0.35deg);
+    transform: translate3d(0, 0, 0) rotate(-0.22deg);
   }
   50% {
-    transform: translate3d(0, -4px, 0) rotate(0.35deg);
+    transform: translate3d(0, -3px, 0) rotate(0.22deg);
   }
 }
 
@@ -579,7 +579,7 @@
   animation-delay: var(--stamp-delay, 0.6s);
 }
 
-/* 卡包互動動畫 class */
+/* 卡包互動動畫 class（鎖定獨立合成層，減少手機旋轉／封口封尾閃爍） */
 .pack-half-mask {
   -webkit-mask-image: linear-gradient(
     to bottom,
@@ -593,6 +593,14 @@
     #000 84%,
     transparent 100%
   );
+  transform: translateZ(0);
+  -webkit-transform: translateZ(0);
+  isolation: isolate;
+}
+.pack-half-mask,
+.pack-half-mask * {
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
 }
 
 .pack-float-anim {
@@ -608,7 +616,9 @@
 .pack-tear-top-fly {
   transform-origin: 85% 95%;
   will-change: transform, opacity;
-  animation: packTearTopFly 0.62s cubic-bezier(0.16, 1, 0.3, 1) 0.02s forwards;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  animation: packTearTopFly 0.72s cubic-bezier(0.16, 1, 0.3, 1) 0.02s forwards;
 }
 
 .pack-natural-seam {
@@ -1025,4 +1035,26 @@
 .pack-drop-support {
   will-change: transform, opacity;
   animation: packDropSupport 0.68s cubic-bezier(0.32, 0, 0.67, 0.8) forwards;
+}
+
+@keyframes cardPopoutIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.card-popout-in {
+  animation: cardPopoutIn 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pack-carousel-slot {
+  transform: translateZ(0);
+  -webkit-transform: translateZ(0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
 }
