@@ -311,6 +311,8 @@ function CardBackFace({
   showFlipHint = false,
   stacked = false,
   lightweight = false,
+  hideContent = false,
+  priorityDecode = true,
   hasImgError = false,
   onImgError,
   className = "",
@@ -335,7 +337,7 @@ function CardBackFace({
           alt={lightweight ? "" : "小卡背面"}
           draggable={false}
           loading="eager"
-          decoding="sync"
+          decoding={priorityDecode ? "sync" : "async"}
           onError={() => {
             setLocalErr(true);
             onImgError?.();
@@ -346,9 +348,11 @@ function CardBackFace({
 
       {!lightweight ? (
         <div
-          className={`relative z-10 flex h-full w-full flex-col items-center justify-center rounded-[5px] border p-4 text-center ${showSSRHint
-            ? "border-amber-200/75 bg-slate-950/35"
-            : "border-pink-200/45 bg-slate-950/40"
+          aria-hidden={hideContent ? "true" : undefined}
+          className={`relative z-10 flex h-full w-full flex-col items-center justify-center rounded-[5px] border p-4 text-center ${hideContent ? "opacity-0" : "opacity-100"
+            } ${showSSRHint
+              ? "border-amber-200/75 bg-slate-950/35"
+              : "border-pink-200/45 bg-slate-950/40"
             }`}
         >
           <div
@@ -812,6 +816,16 @@ function FoilPackVisual({
 
 function FlipRevealCard({
   card,
+  isNew = false,
+  popDelay = "0.45s",
+  isActive = true,
+  isImmediateNext = false,
+  isImmediatePrev = false,
+  isSecondNext = false,
+  lightweight = false,
+  stackOffset = null,
+  stackZIndex = 20,
+  stackTransition = "none",
   initialFlipped = false,
   skipRevealAnim = false,
   initialMetrics = null,
@@ -831,6 +845,7 @@ function FlipRevealCard({
 }) {
   const [flipped, setFlipped] = useState(initialFlipped);
   const [detectedMetrics, setDetectedMetrics] = useState(initialMetrics);
+  const isCardFlipped = flipped || initialFlipped;
 
   const cardWrapRef = useRef(null);
   const dragDirRef = useRef(null);
@@ -868,13 +883,13 @@ function FlipRevealCard({
     if (!isLandscape && ratio === null) return null;
     return { isLandscape, ratio };
   }, [initialMetrics, detectedMetrics]);
-  const cardDisplayWidth = flipped
+  const cardDisplayWidth = isCardFlipped
     ? getCardDisplayWidth(resolvedMetrics, isWide)
     : null;
   const edgeGradient = getMetallicEdgeGradient(card.rarity);
 
   const flipClass =
-    flipped && !skipRevealAnim
+    isCardFlipped && !skipRevealAnim
       ? isSSR
         ? "flip-swing-ssr"
         : isSR
@@ -888,6 +903,63 @@ function FlipRevealCard({
       : isSR
         ? "0.64s"
         : "0.48s";
+  const stackTransform = stackOffset
+    ? formatOffsetTransform(stackOffset)
+    : "translate3d(0px, 0px, 0) scale(1) rotate(0deg)";
+  const stackOpacity = stackOffset ? stackOffset.opacity : 1;
+
+  // 統一註冊相鄰側卡 DOM 參考，避免切換 activeIndex 時誤清另一張卡嘅 ref
+  useLayoutEffect(() => {
+    const el = cardWrapRef.current;
+    if (!el) return undefined;
+    if (isImmediateNext && nextCardRef) {
+      nextCardRef.current = el;
+    }
+    if (isImmediatePrev && prevCardRef) {
+      prevCardRef.current = el;
+    }
+    return () => {
+      if (isImmediateNext && nextCardRef && nextCardRef.current === el) {
+        nextCardRef.current = null;
+      }
+      if (isImmediatePrev && prevCardRef && prevCardRef.current === el) {
+        prevCardRef.current = null;
+      }
+    };
+  }, [isImmediateNext, isImmediatePrev, nextCardRef, prevCardRef]);
+
+  // 切換 activeIndex 時同步重設拖曳狀態與 inline transform，原地交棒無須重建 DOM / 圖片
+  useLayoutEffect(() => {
+    const el = cardWrapRef.current;
+    if (!el) return;
+    transitioningRef.current = false;
+    pointerStateRef.current.active = false;
+    suppressClickRef.current = false;
+    dragDirRef.current = null;
+    if (rafRef.current) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = 0;
+    }
+    if (swipeTimerRef.current) {
+      clearTimeout(swipeTimerRef.current);
+      swipeTimerRef.current = 0;
+    }
+    if (suppressTimerRef.current) {
+      clearTimeout(suppressTimerRef.current);
+      suppressTimerRef.current = 0;
+    }
+    if (isActive) {
+      el.style.transition = "none";
+      el.style.transform = "translate3d(0px, 0px, 0) scale(1) rotate(0deg)";
+      el.style.opacity = "1";
+      el.style.zIndex = "20";
+    } else {
+      el.style.transition = stackTransition;
+      el.style.transform = stackTransform;
+      el.style.opacity = String(stackOpacity);
+      el.style.zIndex = String(stackZIndex);
+    }
+  }, [isActive, stackTransition, stackTransform, stackOpacity, stackZIndex]);
 
   useEffect(() => {
     return () => {
@@ -1051,7 +1123,7 @@ function FlipRevealCard({
   }
 
   function triggerSwipeNext(direction = "left") {
-    if (transitioningRef.current || !canGoNext) return;
+    if (!isActive || transitioningRef.current || !canGoNext) return;
     transitioningRef.current = true;
     const dir = direction === "right" ? "right" : "left";
     const el = cardWrapRef.current;
@@ -1103,11 +1175,11 @@ function FlipRevealCard({
     swipeTimerRef.current = window.setTimeout(() => {
       swipeTimerRef.current = 0;
       if (onDismissNextRef.current) onDismissNextRef.current(dir);
-    }, SWIPE_DURATION_MS - 15);
+    }, SWIPE_DURATION_MS);
   }
 
   function handlePointerDown(e) {
-    if (transitioningRef.current || pointerStateRef.current.active) return;
+    if (!isActive || transitioningRef.current || pointerStateRef.current.active) return;
     if (suppressTimerRef.current) {
       clearTimeout(suppressTimerRef.current);
       suppressTimerRef.current = 0;
@@ -1127,7 +1199,7 @@ function FlipRevealCard({
 
   function handlePointerMove(e) {
     const st = pointerStateRef.current;
-    if (!st.active || st.pointerId !== e.pointerId || transitioningRef.current) return;
+    if (!isActive || !st.active || st.pointerId !== e.pointerId || transitioningRef.current) return;
     const dx = e.clientX - st.startX;
     const dy = e.clientY - st.startY;
     st.dx = dx;
@@ -1195,41 +1267,59 @@ function FlipRevealCard({
   }
 
   function handleCardClick() {
-    if (transitioningRef.current) return;
+    if (!isActive || transitioningRef.current) return;
     if (suppressClickRef.current) {
       suppressClickRef.current = false;
       return;
     }
-    if (!flipped) {
+    if (!isCardFlipped) {
       setFlipped(true);
       if (onFlip) onFlip();
     }
   }
 
-  const hitCursorClass = !flipped
-    ? "cursor-pointer"
-    : canGoNext
-      ? "cursor-grab active:cursor-grabbing"
-      : "cursor-default";
+  const canInteractFlip = isActive && !isCardFlipped;
+  const shouldRenderBack = !isCardFlipped || !skipRevealAnim;
+  const hitCursorClass = !isActive
+    ? "cursor-default"
+    : !isCardFlipped
+      ? "cursor-pointer"
+      : canGoNext
+        ? "cursor-grab active:cursor-grabbing"
+        : "cursor-default";
 
   return (
     <div
       ref={cardWrapRef}
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={(e) => finishPointer(e, false)}
-      onPointerCancel={(e) => finishPointer(e, true)}
-      style={{ touchAction: "pan-y" }}
-      className="relative flex h-full w-full items-center justify-center select-none"
+      aria-hidden={!isActive ? "true" : undefined}
+      onPointerDown={isActive ? handlePointerDown : undefined}
+      onPointerMove={isActive ? handlePointerMove : undefined}
+      onPointerUp={isActive ? (e) => finishPointer(e, false) : undefined}
+      onPointerCancel={isActive ? (e) => finishPointer(e, true) : undefined}
+      style={{
+        touchAction: isActive ? "pan-y" : "none",
+        willChange:
+          isActive || isImmediateNext || isImmediatePrev
+            ? "transform, opacity"
+            : "auto",
+        transform: isActive
+          ? "translate3d(0px, 0px, 0) scale(1) rotate(0deg)"
+          : stackTransform,
+        opacity: isActive ? 1 : stackOpacity,
+        zIndex: isActive ? 20 : stackZIndex,
+        transition: isActive ? "none" : stackTransition,
+      }}
+      className={`absolute inset-0 flex items-center justify-center select-none ${isActive ? "pointer-events-auto" : "pointer-events-none"
+        }`}
     >
       <div
         data-card-hit="true"
-        role={!flipped ? "button" : undefined}
-        tabIndex={!flipped ? 0 : undefined}
-        aria-label={!flipped ? "翻開小卡" : undefined}
-        onClick={!flipped ? handleCardClick : undefined}
+        role={canInteractFlip ? "button" : undefined}
+        tabIndex={canInteractFlip ? 0 : undefined}
+        aria-label={canInteractFlip ? "翻開小卡" : undefined}
+        onClick={canInteractFlip ? handleCardClick : undefined}
         onKeyDown={
-          !flipped
+          canInteractFlip
             ? (e) => {
               if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
@@ -1242,14 +1332,14 @@ function FlipRevealCard({
           ...(cardDisplayWidth ? { width: `${cardDisplayWidth}px` } : {}),
           WebkitTapHighlightColor: "transparent",
         }}
-        className={`${flipped ? "perspective-1200 " : ""}relative z-10 ${hitCursorClass} ${cardDisplayWidth ? "" : "w-56 sm:w-64"}`}
+        className={`${isCardFlipped ? "perspective-1200 " : ""}relative z-10 ${hitCursorClass} ${cardDisplayWidth ? "" : "w-56 sm:w-64"}`}
       >
-        {!flipped && isSSR ? (
+        {isActive && !isCardFlipped && isSSR ? (
           <div
             aria-hidden="true"
             className="ssr-card-aura pointer-events-none absolute -inset-6 -z-10 rounded-full"
           />
-        ) : flipped && (isSSR || isSR) ? (
+        ) : isActive && isCardFlipped && (isSSR || isSR) ? (
           <div
             aria-hidden="true"
             className="pointer-events-none absolute -inset-8 -z-10 rounded-full opacity-80"
@@ -1261,7 +1351,7 @@ function FlipRevealCard({
           />
         ) : null}
 
-        {flipped && !skipRevealAnim && isSSR ? (
+        {isActive && isCardFlipped && !skipRevealAnim && isSSR ? (
           <div className="pointer-events-none absolute inset-0 z-30">
             {SSR_BURST_STARS.map((st, i) => (
               <div
@@ -1282,7 +1372,7 @@ function FlipRevealCard({
           </div>
         ) : null}
 
-        {flipped && (isSSR || isSR) ? (
+        {isActive && isCardFlipped && (isSSR || isSR) ? (
           <div className="pointer-events-none absolute inset-0 z-20">
             {(isSSR ? REVEAL_SPARKLES : SR_SPARKLES).map((sp, i) => (
               <div
@@ -1310,11 +1400,27 @@ function FlipRevealCard({
           </div>
         ) : null}
 
+        {isCardFlipped && isNew ? (
+          <div
+            style={
+              skipRevealAnim
+                ? { opacity: 1, transform: "rotate(-6deg)" }
+                : { "--pop-delay": popDelay }
+            }
+            className={`pointer-events-none absolute -left-2.5 -top-2.5 z-40 rounded-full border-2 border-white bg-gradient-to-r from-rose-500 via-pink-500 to-amber-400 px-2.5 py-0.5 text-[10px] font-black tracking-widest text-white shadow-[0_4px_12px_rgba(244,63,94,0.55)] uppercase ${skipRevealAnim ? "" : "badge-pop-in"
+              }`}
+          >
+            NEW
+          </div>
+        ) : null}
+
         <div
           style={skipRevealAnim ? { transform: "rotateY(180deg)" } : undefined}
-          className={`${flipped ? "preserve-3d " : ""}pointer-events-none relative w-full ${flipClass}`}
+          className={`${isCardFlipped ? "preserve-3d " : ""
+            }pointer-events-none relative w-full ${flipClass}`}
         >
-          {flipped ? (
+
+          {isCardFlipped && !skipRevealAnim ? (
             <>
               <div
                 aria-hidden="true"
@@ -1344,25 +1450,33 @@ function FlipRevealCard({
             </>
           ) : null}
 
-          <div
-            style={
-              flipped
-                ? { transform: "translate3d(0, 0, 2.5px)", willChange: "transform" }
-                : undefined
-            }
-            className={`w-full ${flipped ? "backface-hidden pointer-events-none absolute inset-0" : ""
-              }`}
-          >
-            <CardBackFace
-              showSSRHint={isSSR}
-              showFlipHint
-              hasImgError={cardBackErr}
-              onImgError={onCardBackErr}
-            />
-          </div>
-
-          {flipped ? (
+          {shouldRenderBack ? (
             <div
+              key="back"
+              style={
+                isCardFlipped
+                  ? { transform: "translate3d(0, 0, 2.5px)", willChange: "transform" }
+                  : undefined
+              }
+              className={`w-full ${isCardFlipped ? "backface-hidden pointer-events-none absolute inset-0" : ""
+                }`}
+            >
+              <CardBackFace
+                showSSRHint={isActive && isSSR}
+                showFlipHint={!lightweight}
+                hideContent={isSecondNext}
+                stacked={!isActive && !isImmediateNext}
+                lightweight={lightweight}
+                priorityDecode={isActive || isImmediateNext}
+                hasImgError={cardBackErr}
+                onImgError={onCardBackErr}
+              />
+            </div>
+          ) : null}
+
+          {isCardFlipped ? (
+            <div
+              key="front"
               style={{
                 transform: "rotateY(180deg) translate3d(0, 0, 2.5px)",
                 willChange: "transform",
@@ -1372,7 +1486,7 @@ function FlipRevealCard({
               <div className="card-idle-tilt-wrap">
                 <div
                   style={{ "--idle-delay": idleDelay }}
-                  className="card-idle-tilt"
+                  className={isActive ? "card-idle-tilt" : ""}
                 >
                   <CardFrame
                     card={card}
@@ -1396,6 +1510,7 @@ function FlipRevealCard({
 export default function PackOpener({
   packSize = 1,
   drawnCards = [],
+  newFlags = [],
   onComplete,
   onRevealRarityChange,
 }) {
@@ -2114,21 +2229,26 @@ export default function PackOpener({
   const exitLeftOffset = allFlipped ? BROWSE_PREV_REST : REVEAL_EXIT_LEFT;
   const exitRightOffset = allFlipped ? BROWSE_NEXT_REST : REVEAL_EXIT_RIGHT;
 
-  const sideIndices = [];
-  if (isStackOnStage) {
+  const renderIndices = [];
+  if (isStackOnStage && currentCard) {
+    renderIndices.push(activeIndex);
     if (allFlipped) {
-      if (nextIdx !== null) sideIndices.push(nextIdx);
-      if (prevIdx !== null && prevIdx !== nextIdx) sideIndices.push(prevIdx);
+      if (nextIdx !== null && nextIdx !== activeIndex) {
+        renderIndices.push(nextIdx);
+      }
+      if (prevIdx !== null && prevIdx !== activeIndex && prevIdx !== nextIdx) {
+        renderIndices.push(prevIdx);
+      }
     } else {
       for (
         let idx = activeIndex + 1;
         idx <= Math.min(drawnCards.length - 1, activeIndex + 9);
         idx += 1
       ) {
-        sideIndices.push(idx);
+        renderIndices.push(idx);
       }
-      sideIndices.sort((a, b) => b - a);
     }
+    renderIndices.sort((a, b) => a - b);
   }
 
   return (
@@ -2171,114 +2291,84 @@ export default function PackOpener({
             className={`relative z-10 mt-9 flex h-[304px] w-full max-w-sm items-center justify-center sm:mt-10 sm:h-[346px] ${isEmerging ? "card-stack-emerge pointer-events-none" : ""
               }`}
           >
-            {currentCard ? (
-              <>
-                {sideIndices.map((idx) => {
-                  const rel = idx - activeIndex;
-                  const isImmediateNext = nextIdx !== null && idx === nextIdx;
-                  const isImmediatePrev =
-                    allFlipped &&
-                    prevIdx !== null &&
-                    idx === prevIdx &&
-                    idx !== nextIdx;
-                  const offset = allFlipped
-                    ? isImmediatePrev
-                      ? BROWSE_PREV_REST
-                      : BROWSE_NEXT_REST
-                    : getStackOffsets(rel, behindCount);
-                  const sideCard = drawnCards[idx];
-                  const isSideFlipped =
-                    allFlipped || Boolean(flippedIndices[idx]);
-                  const sideWidth = isSideFlipped
-                    ? getCardDisplayWidth(cardMetricsMap[idx], isWide)
-                    : null;
+            {renderIndices.map((idx) => {
+              const card = drawnCards[idx];
+              const isCardActive = idx === activeIndex;
+              const rel = idx - activeIndex;
+              const isImmediateNext =
+                !isCardActive && nextIdx !== null && idx === nextIdx;
+              const isImmediatePrev =
+                !isCardActive &&
+                allFlipped &&
+                prevIdx !== null &&
+                idx === prevIdx &&
+                idx !== nextIdx;
+              const isSecondNext = !allFlipped && !isCardActive && rel === 2;
+              const isCardLightweight =
+                !allFlipped && !isCardActive && rel >= 3;
+              const stackOffset = isCardActive
+                ? null
+                : allFlipped
+                  ? isImmediatePrev
+                    ? BROWSE_PREV_REST
+                    : BROWSE_NEXT_REST
+                  : getStackOffsets(rel, behindCount);
+              const stackZIndex = isCardActive
+                ? 20
+                : allFlipped
+                  ? isImmediatePrev
+                    ? 16
+                    : 17
+                  : 18 - Math.abs(rel);
+              const stackTransition =
+                isCardActive || allFlipped
+                  ? "none"
+                  : `transform ${SWIPE_DURATION_MS}ms ${RESET_EASE}, opacity 320ms ease`;
+              const isCardFlipped = Boolean(flippedIndices[idx]);
+              const skipCardRevealAnim =
+                isCardFlipped && justFlippedIndex !== idx;
 
-                  return (
-                    <div
-                      key={`${sideCard.id}-side-${idx}`}
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 flex items-center justify-center"
-                    >
-                      <div
-                        ref={
-                          isImmediateNext
-                            ? nextCardRef
-                            : isImmediatePrev
-                              ? prevCardRef
-                              : undefined
-                        }
-                        style={{
-                          transform: formatOffsetTransform(offset),
-                          opacity: offset.opacity,
-                          zIndex: allFlipped
-                            ? isImmediatePrev
-                              ? 16
-                              : 17
-                            : 18 - Math.abs(rel),
-                          transition: allFlipped
-                            ? "none"
-                            : `transform ${SWIPE_DURATION_MS}ms ${RESET_EASE}, opacity 320ms ease`,
-                          ...(sideWidth ? { width: `${sideWidth}px` } : {}),
-                        }}
-                        className={`relative ${sideWidth ? "" : "w-56 sm:w-64"}`}
-                      >
-                        {isSideFlipped ? (
-                          <CardFrame
-                            card={sideCard}
-                            variant="full"
-                            adaptiveAspect
-                            disableTilt
-                            onOrientationChange={(isLand, ratio) =>
-                              handleCardMetricsChange(idx, isLand, ratio)
-                            }
-                            className="w-full"
-                          />
-                        ) : (
-                          <CardBackFace
-                            showSSRHint={false}
-                            stacked
-                            lightweight={!isImmediateNext}
-                            hasImgError={Boolean(imgErrs.cardBack)}
-                            onImgError={() => handleAssetError("cardBack")}
-                          />
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-
-                <div className="relative z-20 flex h-full w-full items-center justify-center">
-                  <FlipRevealCard
-                    key={`${currentCard.id}-${activeIndex}`}
-                    card={currentCard}
-                    initialFlipped={isCurrentFlipped}
-                    skipRevealAnim={skipCurrentRevealAnim}
-                    initialMetrics={cardMetricsMap[activeIndex] || null}
-                    isWide={isWide}
-                    canGoNext={canGoNext}
-                    nextCardRef={nextCardRef}
-                    prevCardRef={prevCardRef}
-                    nextRestOffset={nextRestOffset}
-                    exitLeftOffset={exitLeftOffset}
-                    exitRightOffset={exitRightOffset}
-                    isBrowsing={allFlipped}
-                    cardBackErr={Boolean(imgErrs.cardBack)}
-                    onCardBackErr={() => handleAssetError("cardBack")}
-                    onFlip={() => {
-                      setFlippedIndices((prev) => ({
-                        ...prev,
-                        [activeIndex]: true,
-                      }));
-                      setJustFlippedIndex(activeIndex);
-                    }}
-                    onMetricsChange={(isLand, ratio) =>
-                      handleCardMetricsChange(activeIndex, isLand, ratio)
-                    }
-                    onDismissNext={handleDismissToNext}
-                  />
-                </div>
-              </>
-            ) : null}
+              return (
+                <FlipRevealCard
+                  key={`${card.id}-${idx}`}
+                  card={card}
+                  isNew={Boolean(newFlags[idx])}
+                  popDelay={card.rarity === "SSR" ? "0.95s" : card.rarity === "SR" ? "0.68s" : "0.48s"}
+                  isActive={isCardActive}
+                  isImmediateNext={isImmediateNext}
+                  isImmediatePrev={isImmediatePrev}
+                  isSecondNext={isSecondNext}
+                  lightweight={isCardLightweight}
+                  stackOffset={stackOffset}
+                  stackZIndex={stackZIndex}
+                  stackTransition={stackTransition}
+                  initialFlipped={isCardFlipped}
+                  skipRevealAnim={skipCardRevealAnim}
+                  initialMetrics={cardMetricsMap[idx] || null}
+                  isWide={isWide}
+                  canGoNext={isCardActive ? canGoNext : false}
+                  nextCardRef={nextCardRef}
+                  prevCardRef={prevCardRef}
+                  nextRestOffset={nextRestOffset}
+                  exitLeftOffset={exitLeftOffset}
+                  exitRightOffset={exitRightOffset}
+                  isBrowsing={allFlipped}
+                  cardBackErr={Boolean(imgErrs.cardBack)}
+                  onCardBackErr={() => handleAssetError("cardBack")}
+                  onFlip={() => {
+                    setFlippedIndices((prev) => ({
+                      ...prev,
+                      [idx]: true,
+                    }));
+                    setJustFlippedIndex(idx);
+                  }}
+                  onMetricsChange={(isLand, ratio) =>
+                    handleCardMetricsChange(idx, isLand, ratio)
+                  }
+                  onDismissNext={handleDismissToNext}
+                />
+              );
+            })}
           </div>
         ) : null}
 

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import CardFrame from "./CardFrame.jsx";
 
-export default function CardLightbox({ card, count = 0, onClose }) {
+export default function CardLightbox({ card, count = 0, isNew = false, onClose }) {
   const cardKey = card?.id ?? card?.image ?? null;
   const [orientationState, setOrientationState] = useState({
     cardKey: null,
@@ -51,6 +51,7 @@ export default function CardLightbox({ card, count = 0, onClose }) {
           <CardFrame
             card={card}
             count={count}
+            isNew={isNew}
             locked={count === 0}
             variant="full"
             adaptiveAspect

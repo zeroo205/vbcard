@@ -33,6 +33,7 @@ const cardRatioCache = new Map();
 export default function CardFrame({
   card,
   count,
+  isNew = false,
   locked = false,
   compact = false,
   disableTilt = false,
@@ -223,7 +224,7 @@ export default function CardFrame({
         const ty = (((py - 0.5) / 2.2) * 100).toFixed(2);
         sheen.style.willChange = "transform, opacity";
         sheen.style.transition = isTouch
-          ? "transform 40ms linear, opacity 160ms ease"
+          ? "transform 32ms linear, opacity 180ms ease"
           : "transform 90ms ease-out, opacity 220ms ease";
         sheen.style.transform = `translate3d(${tx}%, ${ty}%, 0)`;
         sheen.style.opacity = isTouch ? "0.92" : "0.88";
@@ -302,7 +303,7 @@ export default function CardFrame({
           ? "pointer-events-none opacity-0"
           : locked
             ? "opacity-75"
-            : "opacity-100 transition-opacity duration-150"
+            : "opacity-100 transition-opacity duration-200"
         } ${onClick ? "cursor-pointer" : ""} ${frameCfg.frameClass} ${className}`}
     >
       <div
@@ -396,6 +397,18 @@ export default function CardFrame({
           className={`pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent ${compact ? "h-10" : "h-20"
             }`}
         />
+
+        {/* New card badge (top-left) */}
+        {isNew && !compact ? (
+          <span
+            className={`absolute left-2 z-10 rounded-full border border-white/80 bg-gradient-to-r from-rose-500 via-pink-500 to-amber-400 font-black tracking-widest text-white shadow-[0_4px_12px_rgba(244,63,94,0.55)] uppercase ${card.eventTag
+              ? "top-8 px-2 py-0.5 text-[9px]"
+              : "top-2 px-2.5 py-0.5 text-[10px]"
+              }`}
+          >
+            NEW
+          </span>
+        ) : null}
 
         {/* Event tag (top-left) */}
         {card.eventTag && !compact ? (
