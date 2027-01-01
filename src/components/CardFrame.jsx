@@ -290,22 +290,20 @@ export default function CardFrame({
       onKeyDown={
         onClick
           ? (e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                onClick();
-              }
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              onClick();
             }
+          }
           : undefined
       }
-      className={`group relative select-none ${
-        compact ? "rounded-[6px] p-[2px]" : "rounded-[8px] p-[3.5px]"
-      } ${
-        waitingAdaptiveRatio
+      className={`group relative select-none ${compact ? "rounded-[6px] p-[2px]" : "rounded-[8px] p-[3.5px]"
+        } ${waitingAdaptiveRatio
           ? "pointer-events-none opacity-0"
           : locked
             ? "opacity-75"
             : "opacity-100 transition-opacity duration-150"
-      } ${onClick ? "cursor-pointer" : ""} ${frameCfg.frameClass} ${className}`}
+        } ${onClick ? "cursor-pointer" : ""} ${frameCfg.frameClass} ${className}`}
     >
       <div
         style={
@@ -313,11 +311,9 @@ export default function CardFrame({
             ? { aspectRatio: String(naturalRatio) }
             : undefined
         }
-        className={`relative w-full overflow-hidden bg-slate-950 ${
-          adaptiveAspect && !imgError ? "" : "aspect-[3/4]"
-        } ${
-          compact ? "rounded-[4px]" : "rounded-[5px]"
-        } ring-1 ring-inset ring-white/30`}
+        className={`relative w-full overflow-hidden bg-slate-950 ${adaptiveAspect && !imgError ? "" : "aspect-[3/4]"
+          } ${compact ? "rounded-[4px]" : "rounded-[5px]"
+          } ring-1 ring-inset ring-white/30`}
       >
         {!imgError ? (
           <img
@@ -325,25 +321,22 @@ export default function CardFrame({
             src={imgSrc}
             alt={card.name}
             draggable={false}
-            decoding="async"
+            decoding={variant === "full" ? "sync" : "async"}
             onLoad={(e) => {
               const { naturalWidth, naturalHeight } = e.currentTarget;
               recordRatio(imgSrc, naturalWidth, naturalHeight);
             }}
             onError={handleImageError}
-            className={`w-full ${
-              adaptiveAspect && !naturalRatio
-                ? "h-auto"
-                : `h-full ${
-                    fitMode === "contain" && !adaptiveAspect
-                      ? "object-contain bg-slate-950"
-                      : "object-cover"
-                  }`
-            } ${
-              locked
+            className={`w-full ${adaptiveAspect && !naturalRatio
+              ? "h-auto"
+              : `h-full ${fitMode === "contain" && !adaptiveAspect
+                ? "object-contain bg-slate-950"
+                : "object-cover"
+              }`
+              } ${locked
                 ? "scale-110 blur-md grayscale brightness-[0.26] contrast-125"
                 : ""
-            }`}
+              }`}
             loading={variant === "full" ? "eager" : "lazy"}
           />
         ) : (
@@ -377,9 +370,8 @@ export default function CardFrame({
         {locked ? (
           <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-slate-950/55">
             <div
-              className={`flex items-center justify-center rounded-full border border-white/20 bg-black/55 text-slate-200/85 backdrop-blur-sm ${
-                compact ? "h-6 w-6" : "h-10 w-10"
-              }`}
+              className={`flex items-center justify-center rounded-full border border-white/20 bg-black/55 text-slate-200/85 backdrop-blur-sm ${compact ? "h-6 w-6" : "h-10 w-10"
+                }`}
             >
               <Lock className={compact ? "h-3 w-3" : "h-4 w-4"} />
             </div>
@@ -392,7 +384,7 @@ export default function CardFrame({
             src={overlaySrc}
             alt=""
             draggable={false}
-            decoding="async"
+            decoding={variant === "full" ? "sync" : "async"}
             data-card-overlay="true"
             onError={() => setOverlayErrorSrc(overlaySrc)}
             className="pointer-events-none absolute inset-0 z-20 h-full w-full object-fill"
@@ -401,9 +393,8 @@ export default function CardFrame({
 
         {/* 底部文字對比漸層（SR 保留乾淨無亮面） */}
         <div
-          className={`pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent ${
-            compact ? "h-10" : "h-20"
-          }`}
+          className={`pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent ${compact ? "h-10" : "h-20"
+            }`}
         />
 
         {/* Event tag (top-left) */}
@@ -416,30 +407,21 @@ export default function CardFrame({
         {/* Duplicate count badge (top-right) */}
         {count && count > 1 ? (
           <span
-            className={`absolute z-10 rounded-full border border-amber-300/60 bg-black/75 font-extrabold text-amber-200 shadow-md backdrop-blur-md ${
-              compact
-                ? "right-1 top-1 px-1.5 py-0 text-[9px]"
-                : "right-2 top-2 px-2 py-0.5 text-[11px]"
-            }`}
+            className={`absolute z-10 rounded-full border border-amber-300/60 bg-black/75 font-extrabold text-amber-200 shadow-md backdrop-blur-md ${compact
+              ? "right-1 top-1 px-1.5 py-0 text-[9px]"
+              : "right-2 top-2 px-2 py-0.5 text-[11px]"
+              }`}
           >
             ×{count}
           </span>
         ) : null}
 
-        {/* Card name (bottom-left) */}
-        {!compact ? (
-          <div className="absolute bottom-2.5 left-2.5 right-16 z-10 truncate text-xs font-bold tracking-wide text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
-            {card.name}
-          </div>
-        ) : null}
-
         {/* Level / Rarity badge */}
         <span
-          className={`absolute z-10 font-black ${frameCfg.badgeClass} ${
-            compact
-              ? "bottom-1 right-1 rounded px-1 py-0 text-[8px] leading-tight"
-              : "bottom-2 right-2 rounded-lg px-2 py-0.5 text-[10px]"
-          }`}
+          className={`absolute z-10 font-black ${frameCfg.badgeClass} ${compact
+            ? "bottom-1 right-1 rounded px-1 py-0 text-[8px] leading-tight"
+            : "bottom-2 right-2 rounded-lg px-2 py-0.5 text-[10px]"
+            }`}
         >
           {levelLabel}
         </span>
