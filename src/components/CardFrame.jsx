@@ -14,17 +14,13 @@ import {
 } from "../config/cardAssets.js";
 
 const RESET_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
-const IDLE_SHEEN_TRANSFORM = "translate3d(-5.45%, -9.09%, 0)";
+const IDLE_SHEEN_TRANSFORM = "translate3d(0%, 0%, 0)";
 const IDLE_SHEEN_STYLE = {
-  top: "-60%",
-  left: "-60%",
-  width: "220%",
-  height: "220%",
+  inset: 0,
   zIndex: 2,
   opacity: 0,
-  transform: IDLE_SHEEN_TRANSFORM,
   background:
-    "radial-gradient(circle at 50% 50%, rgba(255,255,255,0.38) 0%, rgba(255,242,208,0.2) 16%, rgba(246,216,238,0.12) 28%, rgba(202,232,255,0.12) 40%, transparent 56%), linear-gradient(124deg, transparent 38%, rgba(255,244,214,0.1) 45%, rgba(255,255,255,0.22) 50%, rgba(212,238,255,0.12) 55%, transparent 62%)",
+    "radial-gradient(circle at var(--sheen-x, 50%) var(--sheen-y, 50%), rgba(255,255,255,0.22) 0%, rgba(255,244,214,0.10) 38%, transparent 72%)",
 };
 
 // 按實際圖片 URL 記住已讀出嘅真實比例，避免 pop out 首幀閃成直版
@@ -208,30 +204,21 @@ export default function CardFrame({
     const { x, y, isTouch } = pointerRef.current;
     const px = Math.min(1, Math.max(0, (x - rect.left) / rect.width));
     const py = Math.min(1, Math.max(0, (y - rect.top) / rect.height));
-    const rx = (-(py - 0.5) * 7.5).toFixed(2);
-    const ry = ((px - 0.5) * 7.5).toFixed(2);
+    const rx = (-(py - 0.5) * 6.5).toFixed(2);
+    const ry = ((px - 0.5) * 6.5).toFixed(2);
 
-    root.style.willChange = "transform";
-    root.style.transition = isTouch
-      ? "transform 45ms linear"
-      : "transform 110ms ease-out";
     root.style.transform = `perspective(1400px) rotateX(${rx}deg) rotateY(${ry}deg)`;
 
     if (showSSRFoil) {
       const sheen = sheenRef.current;
       if (sheen) {
-        const tx = (((px - 0.5) / 2.2) * 100).toFixed(2);
-        const ty = (((py - 0.5) / 2.2) * 100).toFixed(2);
-        sheen.style.willChange = "transform, opacity";
-        sheen.style.transition = isTouch
-          ? "transform 32ms linear, opacity 180ms ease"
-          : "transform 90ms ease-out, opacity 220ms ease";
-        sheen.style.transform = `translate3d(${tx}%, ${ty}%, 0)`;
-        sheen.style.opacity = isTouch ? "0.92" : "0.88";
+        sheen.style.setProperty("--sheen-x", `${(px * 100).toFixed(1)}%`);
+        sheen.style.setProperty("--sheen-y", `${(py * 100).toFixed(1)}%`);
+        sheen.style.opacity = isTouch ? "0.65" : "0.55";
       }
       const ambient = ambientRef.current;
       if (ambient) {
-        ambient.style.opacity = "0";
+        ambient.style.opacity = "0.2";
       }
     }
   }
