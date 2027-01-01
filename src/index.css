@@ -24,10 +24,23 @@
 
 @keyframes ssrSweep {
   0% {
-    transform: translateX(-160%) rotate(28deg);
+    transform: translate3d(-160%, 0, 0) rotate(26deg);
   }
   100% {
-    transform: translateX(260%) rotate(28deg);
+    transform: translate3d(260%, 0, 0) rotate(26deg);
+  }
+}
+
+/* 純 opacity 呼吸光暈，取代 box-shadow 動畫避免 Android 重繪卡頓 */
+@keyframes ssrAuraPulse {
+  0%,
+  100% {
+    opacity: 0.42;
+    transform: scale(0.97);
+  }
+  50% {
+    opacity: 0.92;
+    transform: scale(1.04);
   }
 }
 
@@ -184,24 +197,197 @@
   }
 }
 
+/* =====================================================
+ * 卡包互動與撕包特效（自然柔和漫射光芒，純 GPU transform + opacity）
+ * ===================================================== */
 @keyframes packFloat {
   0%,
   100% {
-    transform: translateY(0px) rotate(-0.6deg);
+    transform: translate3d(0, 0, 0) rotate(-0.35deg);
   }
   50% {
-    transform: translateY(-6px) rotate(0.6deg);
+    transform: translate3d(0, -4px, 0) rotate(0.35deg);
   }
 }
 
-@keyframes packTearTop {
+@keyframes packCenterFoil {
+  0%,
+  100% {
+    opacity: 0.16;
+    transform: translate3d(-44%, 0, 0);
+  }
+  50% {
+    opacity: 0.62;
+    transform: translate3d(44%, 0, 0);
+  }
+}
+
+/* 袋口縫隙柔光（四面柔和漸隱，零硬邊） */
+@keyframes packNaturalSeam {
   0% {
-    transform: translateY(0) rotate(0deg);
-    opacity: 1;
+    opacity: 0;
+    transform: scale(0.42, 0.55);
+  }
+  28% {
+    opacity: 0.9;
+    transform: scale(1.02, 1.12);
+  }
+  66% {
+    opacity: 0.62;
+    transform: scale(1.12, 0.96);
   }
   100% {
-    transform: translateY(-48px) translateX(24px) rotate(12deg);
     opacity: 0;
+    transform: scale(1.18, 0.52);
+  }
+}
+
+/* 袋內自然漫出、喺袋口後方柔和擴散嘅光暈 */
+@keyframes packNaturalBloom {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14%, 0) scale(0.54, 0.4);
+  }
+  28% {
+    opacity: 0.88;
+    transform: translate3d(0, 0%, 0) scale(1, 0.98);
+  }
+  64% {
+    opacity: 0.62;
+    transform: translate3d(0, -5%, 0) scale(1.12, 1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -12%, 0) scale(1.24, 1.04);
+  }
+}
+
+/* 外層環境空氣感散射柔光（暖白／珍珠漫射，唔會現方形邊界） */
+@keyframes packNaturalWash {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10%, 0) scale(0.62, 0.52);
+  }
+  32% {
+    opacity: 0.72;
+    transform: translate3d(0, 0%, 0) scale(1.02, 1);
+  }
+  70% {
+    opacity: 0.4;
+    transform: translate3d(0, -4%, 0) scale(1.16, 1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -10%, 0) scale(1.26, 1.06);
+  }
+}
+
+/* 袋內向上溢出、映亮封口邊緣嘅柔光 */
+@keyframes packNaturalSpill {
+  0% {
+    opacity: 0;
+  }
+  28% {
+    opacity: 0.88;
+  }
+  68% {
+    opacity: 0.56;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* 袋口零散微光塵點 */
+@keyframes packNaturalMote {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.45);
+  }
+  26% {
+    opacity: var(--mote-op, 0.7);
+    transform: translate3d(calc(var(--mote-dx, 0px) * 0.32), calc(var(--mote-dy, -100px) * 0.28), 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--mote-dx, 0px), var(--mote-dy, -100px), 0) scale(0.32);
+  }
+}
+
+/* 頂部鋁箔封口捲起並向右上方飛走 */
+@keyframes packTearTopFly {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(1);
+    animation-timing-function: ease-out;
+  }
+  24% {
+    opacity: 1;
+    transform: translate3d(8%, -20%, 20px) rotateX(34deg) rotateY(-10deg) rotateZ(12deg) scale(1.02);
+    animation-timing-function: cubic-bezier(0.22, 0.85, 0.36, 1);
+  }
+  72% {
+    opacity: 0.9;
+    transform: translate3d(76%, -148%, 48px) rotateX(56deg) rotateY(-24deg) rotateZ(40deg) scale(0.88);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(132%, -232%, 66px) rotateX(70deg) rotateY(-34deg) rotateZ(58deg) scale(0.76);
+  }
+}
+
+/* 撕開後卡包內緣彩虹反光邊 */
+@keyframes packHoloLipReveal {
+  0% {
+    opacity: 0;
+    transform: scaleX(0.4);
+  }
+  30% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+  100% {
+    opacity: 0.92;
+    transform: scaleX(1);
+  }
+}
+
+/* emerging 階段：卡包向下退出並自然淡出，疊卡同時升至中央 */
+@keyframes packDropAway {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    animation-timing-function: cubic-bezier(0.32, 0.02, 0.24, 1);
+  }
+  44% {
+    opacity: 0.92;
+    transform: translate3d(0, 26%, 0) scale(0.98);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 68%, 0) scale(0.95);
+  }
+}
+
+@keyframes cardStackEmerge {
+  0% {
+    opacity: 0.86;
+    transform: translate3d(0, 56px, 0) scale(0.88);
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes swipeHintLeft {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(-4px, 0, 0);
   }
 }
 
@@ -393,31 +579,192 @@
   animation-delay: var(--stamp-delay, 0.6s);
 }
 
-/* 卡包互動動畫 */
+/* 卡包互動動畫 class */
+.pack-half-mask {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    #000 0%,
+    #000 84%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    #000 0%,
+    #000 84%,
+    transparent 100%
+  );
+}
+
 .pack-float-anim {
+  will-change: transform;
   animation: packFloat 3.4s ease-in-out infinite;
 }
 
-.pack-tear-top-anim {
-  animation: packTearTop 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+.pack-center-foil-anim {
+  will-change: transform, opacity;
+  animation: packCenterFoil 4.6s ease-in-out infinite;
 }
 
-@keyframes ssrPackBreathe {
-  0%,
-  100% {
-    box-shadow:
-      0 0 14px rgba(251, 191, 36, 0.35),
-      inset 0 0 10px rgba(253, 224, 71, 0.2);
-  }
-  50% {
-    box-shadow:
-      0 0 26px rgba(253, 224, 71, 0.65),
-      inset 0 0 18px rgba(253, 224, 71, 0.38);
-  }
+.pack-tear-top-fly {
+  transform-origin: 85% 95%;
+  will-change: transform, opacity;
+  animation: packTearTopFly 0.62s cubic-bezier(0.16, 1, 0.3, 1) 0.02s forwards;
+}
+
+.pack-natural-seam {
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
+  background: radial-gradient(
+    ellipse 46% 44% at 50% 50%,
+    rgba(255, 255, 255, 0.86) 0%,
+    rgba(255, 248, 232, 0.44) 34%,
+    rgba(224, 242, 254, 0.14) 64%,
+    transparent 88%
+  );
+  animation: packNaturalSeam 0.68s cubic-bezier(0.22, 1, 0.36, 1) 0.06s both;
+}
+
+.pack-natural-seam-ssr {
+  background: radial-gradient(
+    ellipse 46% 44% at 50% 50%,
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(254, 240, 138, 0.56) 34%,
+    rgba(253, 224, 71, 0.18) 64%,
+    transparent 88%
+  );
+}
+
+.pack-natural-bloom {
+  transform-origin: 50% 58%;
+  will-change: transform, opacity;
+  background: radial-gradient(
+    ellipse 44% 44% at 50% 52%,
+    rgba(255, 255, 255, 0.88) 0%,
+    rgba(255, 248, 232, 0.54) 24%,
+    rgba(224, 242, 254, 0.24) 48%,
+    rgba(245, 208, 254, 0.08) 68%,
+    transparent 88%
+  );
+  animation: packNaturalBloom 0.84s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
+}
+
+.pack-natural-bloom-ssr {
+  background: radial-gradient(
+    ellipse 45% 44% at 50% 52%,
+    rgba(255, 255, 255, 0.94) 0%,
+    rgba(254, 243, 199, 0.64) 24%,
+    rgba(253, 224, 71, 0.28) 48%,
+    rgba(249, 168, 212, 0.1) 68%,
+    transparent 88%
+  );
+}
+
+.pack-natural-wash {
+  transform-origin: 50% 56%;
+  will-change: transform, opacity;
+  background: radial-gradient(
+    ellipse 45% 44% at 50% 50%,
+    rgba(255, 246, 228, 0.38) 0%,
+    rgba(216, 180, 254, 0.18) 34%,
+    rgba(186, 230, 253, 0.08) 60%,
+    transparent 84%
+  );
+  animation: packNaturalWash 0.86s ease-out 0.08s both;
+}
+
+.pack-natural-wash-ssr {
+  background: radial-gradient(
+    ellipse 45% 44% at 50% 50%,
+    rgba(254, 240, 138, 0.44) 0%,
+    rgba(251, 191, 36, 0.2) 34%,
+    rgba(249, 168, 212, 0.09) 60%,
+    transparent 84%
+  );
+}
+
+.pack-natural-spill {
+  will-change: opacity;
+  background: radial-gradient(
+    ellipse 48% 82% at 50% 0%,
+    rgba(255, 255, 255, 0.56) 0%,
+    rgba(255, 248, 224, 0.24) 40%,
+    rgba(224, 242, 254, 0.06) 70%,
+    transparent 88%
+  );
+  animation: packNaturalSpill 0.78s ease-out 0.1s both;
+}
+
+.pack-natural-spill-ssr {
+  background: radial-gradient(
+    ellipse 48% 84% at 50% 0%,
+    rgba(255, 255, 255, 0.66) 0%,
+    rgba(254, 240, 138, 0.32) 40%,
+    rgba(249, 168, 212, 0.08) 70%,
+    transparent 88%
+  );
+}
+
+.pack-natural-mote {
+  will-change: transform, opacity;
+  animation: packNaturalMote var(--mote-dur, 0.8s) cubic-bezier(0.22, 1, 0.36, 1)
+    var(--mote-delay, 0.14s) both;
+}
+
+.pack-holo-lip {
+  background: linear-gradient(
+    90deg,
+    rgba(147, 197, 253, 0.92) 0%,
+    rgba(249, 168, 212, 0.9) 24%,
+    rgba(255, 255, 255, 0.98) 48%,
+    rgba(254, 240, 138, 0.92) 70%,
+    rgba(103, 232, 249, 0.92) 100%
+  );
+  animation: packHoloLipReveal 0.34s ease-out 0.12s both;
+}
+
+.pack-drop-away {
+  will-change: transform, opacity;
+  animation: packDropAway 0.66s forwards;
+}
+
+.card-stack-emerge {
+  will-change: transform, opacity;
+  animation: cardStackEmerge 0.66s both;
+}
+
+.swipe-hint-left {
+  animation: swipeHintLeft 1.8s ease-in-out infinite;
+}
+
+/* SSR 微光提示：改用獨立 radial-gradient 圖層做 opacity 呼吸，60fps 無重繪 */
+.ssr-pack-aura {
+  background: radial-gradient(
+    ellipse 48% 48% at center,
+    rgba(253, 224, 71, 0.44) 0%,
+    rgba(251, 191, 36, 0.22) 38%,
+    rgba(244, 114, 182, 0.1) 60%,
+    transparent 84%
+  );
+  will-change: transform, opacity;
+  animation: ssrAuraPulse 2.3s ease-in-out infinite;
+}
+
+.ssr-card-aura {
+  background: radial-gradient(
+    ellipse 48% 48% at center,
+    rgba(253, 224, 71, 0.46) 0%,
+    rgba(251, 191, 36, 0.2) 40%,
+    rgba(249, 168, 212, 0.1) 62%,
+    transparent 84%
+  );
+  will-change: transform, opacity;
+  animation: ssrAuraPulse 2.1s ease-in-out infinite;
 }
 
 .ssr-pack-glow {
-  animation: ssrPackBreathe 2.2s ease-in-out infinite;
+  box-shadow:
+    0 0 18px rgba(251, 191, 36, 0.45),
+    inset 0 0 12px rgba(253, 224, 71, 0.24);
 }
 
 .ssr-sheen-clean::after {
@@ -426,17 +773,19 @@
   top: -20%;
   bottom: -20%;
   left: 0;
-  width: 45%;
+  width: 48%;
+  z-index: 5;
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(254, 240, 138, 0.12) 35%,
-    rgba(255, 255, 255, 0.32) 50%,
-    rgba(254, 240, 138, 0.12) 65%,
+    rgba(254, 240, 138, 0.14) 32%,
+    rgba(255, 255, 255, 0.36) 50%,
+    rgba(254, 240, 138, 0.14) 68%,
     transparent 100%
   );
   pointer-events: none;
-  animation: ssrSweep 3.2s ease-in-out infinite;
+  will-change: transform;
+  animation: ssrSweep 3s ease-in-out infinite;
 }
 
 .pack-flash-anim {
@@ -490,4 +839,190 @@
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* =====================================================
+ * 新版分層卡包撕開動畫（對應 PackOpener 新 class）
+ * ===================================================== */
+@keyframes packHeaderStripFly {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg) scaleX(1) scaleY(1);
+  }
+  14% {
+    opacity: 1;
+    transform: translate3d(2%, -18%, 0) rotate(-3.5deg) scaleX(1.01) scaleY(0.92);
+  }
+  42% {
+    opacity: 1;
+    transform: translate3d(48%, -145%, 0) rotate(18deg) scale(0.92);
+  }
+  78% {
+    opacity: 0.9;
+    transform: translate3d(132%, -255%, 0) rotate(40deg) scale(0.84);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(175%, -310%, 0) rotate(50deg) scale(0.78);
+  }
+}
+
+@keyframes packSliceFlash {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) scaleX(0.2) scaleY(0.5);
+  }
+  24% {
+    opacity: 1;
+    transform: translate3d(-50%, -50%, 0) scaleX(1.05) scaleY(1.15);
+  }
+  55% {
+    opacity: 0.72;
+    transform: translate3d(-50%, -50%, 0) scaleX(1.18) scaleY(0.85);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) scaleX(1.28) scaleY(0.25);
+  }
+}
+
+@keyframes packRipFlash {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -92%, 0) scale(0.96, 0.72);
+  }
+  18% {
+    opacity: 1;
+    transform: translate3d(0, -96%, 0) scale(1.02, 1);
+  }
+  48% {
+    opacity: 0.85;
+    transform: translate3d(2%, -112%, 0) scale(1.05, 1.08);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(6%, -155%, 0) scale(1.08, 0.9);
+  }
+}
+@keyframes packRaysFan {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, 14%, 0) scale(0.72, 0.24);
+  }
+  18% {
+    opacity: 0.92;
+    transform: translate3d(-50%, 8%, 0) scale(1.04, 0.94);
+  }
+  44% {
+    opacity: 0.96;
+    transform: translate3d(-50%, 5%, 0) scale(1.12, 1.08);
+  }
+  74% {
+    opacity: 0.62;
+    transform: translate3d(-50%, 2%, 0) scale(1.18, 1.12);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-50%, 0%, 0) scale(1.22, 1.16);
+  }
+}
+
+@keyframes packOpenLipReveal {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -88%, 0) scaleY(0.7);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, -94%, 0) scaleY(1);
+  }
+}
+
+@keyframes packDropSupport {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0%, 0) scale(1) rotate(0deg);
+  }
+  20% {
+    opacity: 1;
+    transform: translate3d(0, 8%, 0) scale(0.99) rotate(0deg);
+  }
+  72% {
+    opacity: 0.92;
+    transform: translate3d(0, 86%, 0) scale(0.96) rotate(1.5deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 128%, 0) scale(0.94) rotate(2deg);
+  }
+}
+
+.pack-header-strip-fly {
+  transform-origin: 85% 90%;
+  will-change: transform, opacity;
+  animation: packHeaderStripFly 0.82s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.pack-slice-flash {
+  mix-blend-mode: screen;
+  will-change: transform, opacity;
+  background: radial-gradient(
+    ellipse closest-side,
+    rgba(255, 255, 255, 0.98) 0%,
+    rgba(254, 240, 138, 0.88) 28%,
+    rgba(125, 211, 252, 0.52) 60%,
+    transparent 100%
+  );
+  animation: packSliceFlash 0.38s ease-out forwards;
+}
+
+.pack-slice-flash-ssr {
+  background: radial-gradient(
+    ellipse closest-side,
+    rgba(255, 255, 255, 1) 0%,
+    rgba(253, 224, 71, 0.94) 30%,
+    rgba(249, 168, 212, 0.56) 62%,
+    transparent 100%
+  );
+}
+
+.pack-rip-flash {
+  transform-origin: 50% 96%;
+  will-change: transform, opacity;
+  animation: packRipFlash 0.42s ease-out forwards;
+}
+
+.pack-rays-fan {
+  mix-blend-mode: screen;
+  -webkit-mask-image:
+    radial-gradient(ellipse 56% 78% at 50% 62%, #000 0%, rgba(0, 0, 0, 0.72) 48%, transparent 82%),
+    linear-gradient(to top, transparent 0%, #000 22%, #000 72%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    radial-gradient(ellipse 56% 78% at 50% 62%, #000 0%, rgba(0, 0, 0, 0.72) 48%, transparent 82%),
+    linear-gradient(to top, transparent 0%, #000 22%, #000 72%, transparent 100%);
+  mask-composite: intersect;
+}
+
+.pack-rays-fan-ssr {
+  filter: saturate(1.18) brightness(1.08);
+}
+
+.pack-open-lip-reveal {
+  transform-origin: 50% 96%;
+  will-change: transform, opacity;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35));
+  animation: packOpenLipReveal 0.26s ease-out 0.08s both;
+}
+
+.pack-open-lip-static {
+  transform-origin: 50% 96%;
+  opacity: 1;
+  transform: translate3d(0, -94%, 0) scaleY(1);
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35));
+}
+
+.pack-drop-support {
+  will-change: transform, opacity;
+  animation: packDropSupport 0.68s cubic-bezier(0.32, 0, 0.67, 0.8) forwards;
 }
