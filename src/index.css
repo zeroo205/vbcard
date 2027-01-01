@@ -1,11 +1,13 @@
 @import "tailwindcss";
 
 @keyframes twinkle {
+
   0%,
   100% {
     opacity: 0.25;
     transform: scale(0.85);
   }
+
   50% {
     opacity: 0.95;
     transform: scale(1.25);
@@ -13,10 +15,12 @@
 }
 
 @keyframes floatGlow {
+
   0%,
   100% {
     transform: translate3d(0, 0, 0) scale(1);
   }
+
   50% {
     transform: translate3d(0, -14px, 0) scale(1.06);
   }
@@ -26,6 +30,7 @@
   0% {
     transform: translate3d(-160%, 0, 0) rotate(26deg);
   }
+
   100% {
     transform: translate3d(260%, 0, 0) rotate(26deg);
   }
@@ -33,11 +38,13 @@
 
 /* 純 opacity 呼吸光暈，取代 box-shadow 動畫避免 Android 重繪卡頓 */
 @keyframes ssrAuraPulse {
+
   0%,
   100% {
     opacity: 0.42;
     transform: scale(0.97);
   }
+
   50% {
     opacity: 0.92;
     transform: scale(1.04);
@@ -46,19 +53,23 @@
 
 /* 與 cardIdleTilt (5.2s) 同步嘅自然鏡面反光掃動（純 GPU transform + opacity） */
 @keyframes ssrPearlAmbient {
+
   0%,
   100% {
     opacity: 0.3;
     transform: translate3d(-36%, 0, 0);
   }
+
   25% {
     opacity: 0.94;
     transform: translate3d(0%, 0, 0);
   }
+
   50% {
     opacity: 0.3;
     transform: translate3d(36%, 0, 0);
   }
+
   75% {
     opacity: 0.94;
     transform: translate3d(0%, 0, 0);
@@ -70,12 +81,15 @@
     opacity: 0;
     transform: translate3d(-140%, 0, 0) skewX(-22deg);
   }
+
   16% {
     opacity: 1;
   }
+
   72% {
     opacity: 0.9;
   }
+
   100% {
     opacity: 0;
     transform: translate3d(250%, 0, 0) skewX(-22deg);
@@ -84,14 +98,17 @@
 
 /* 移除重複 perspective()，並由 0deg 起步避免翻牌落地瞬跳 */
 @keyframes cardIdleTilt {
+
   0%,
   50%,
   100% {
     transform: rotateX(0deg) rotateY(0deg);
   }
+
   25% {
     transform: rotateX(0.8deg) rotateY(-2.4deg);
   }
+
   75% {
     transform: rotateX(-0.8deg) rotateY(2.4deg);
   }
@@ -103,10 +120,12 @@
     transform: rotateY(0deg) translateZ(0px);
     animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   }
+
   72% {
     transform: rotateY(188deg) translateZ(10px);
     animation-timing-function: ease-in-out;
   }
+
   100% {
     transform: rotateY(180deg) translateZ(0px);
   }
@@ -117,10 +136,12 @@
     transform: rotateY(0deg) translateZ(0px);
     animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   }
+
   74% {
     transform: rotateY(186deg) translateZ(8px);
     animation-timing-function: ease-in-out;
   }
+
   100% {
     transform: rotateY(180deg) translateZ(0px);
   }
@@ -131,6 +152,7 @@
     transform: rotateY(0deg) translateZ(0px);
     animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   }
+
   100% {
     transform: rotateY(180deg) translateZ(0px);
   }
@@ -141,14 +163,17 @@
     opacity: 0;
     transform: scale(0.15) rotate(-18deg);
   }
+
   28% {
     opacity: 1;
     transform: scale(1.18) rotate(0deg);
   }
+
   65% {
     opacity: 0.9;
     transform: scale(0.92) rotate(12deg);
   }
+
   100% {
     opacity: 0;
     transform: scale(0.4) rotate(26deg);
@@ -156,11 +181,13 @@
 }
 
 @keyframes revealSparkle {
+
   0%,
   100% {
     opacity: 0.12;
     transform: scale(0.6) rotate(0deg);
   }
+
   50% {
     opacity: 0.95;
     transform: scale(1.12) rotate(22deg);
@@ -172,10 +199,12 @@
     opacity: 0;
     transform: scale(0.3) rotate(-14deg) translateY(4px);
   }
+
   60% {
     opacity: 1;
     transform: scale(1.14) rotate(-6deg) translateY(-1px);
   }
+
   100% {
     opacity: 1;
     transform: scale(1) rotate(-6deg) translateY(0);
@@ -187,10 +216,12 @@
     opacity: 0;
     transform: scale(2.1) translateY(-4px);
   }
+
   65% {
     opacity: 1;
     transform: scale(0.9) translateY(0);
   }
+
   100% {
     opacity: 1;
     transform: scale(1) translateY(0);
@@ -201,21 +232,25 @@
  * 卡包互動與撕包特效（自然柔和漫射光芒，純 GPU transform + opacity）
  * ===================================================== */
 @keyframes packFloat {
+
   0%,
   100% {
     transform: translate3d(0, 0, 0) rotate(-0.22deg);
   }
+
   50% {
     transform: translate3d(0, -3px, 0) rotate(0.22deg);
   }
 }
 
 @keyframes packCenterFoil {
+
   0%,
   100% {
     opacity: 0.16;
     transform: translate3d(-44%, 0, 0);
   }
+
   50% {
     opacity: 0.62;
     transform: translate3d(44%, 0, 0);
@@ -228,14 +263,17 @@
     opacity: 0;
     transform: scale(0.42, 0.55);
   }
+
   28% {
     opacity: 0.9;
     transform: scale(1.02, 1.12);
   }
+
   66% {
     opacity: 0.62;
     transform: scale(1.12, 0.96);
   }
+
   100% {
     opacity: 0;
     transform: scale(1.18, 0.52);
@@ -248,14 +286,17 @@
     opacity: 0;
     transform: translate3d(0, 14%, 0) scale(0.54, 0.4);
   }
+
   28% {
     opacity: 0.88;
     transform: translate3d(0, 0%, 0) scale(1, 0.98);
   }
+
   64% {
     opacity: 0.62;
     transform: translate3d(0, -5%, 0) scale(1.12, 1.1);
   }
+
   100% {
     opacity: 0;
     transform: translate3d(0, -12%, 0) scale(1.24, 1.04);
@@ -268,14 +309,17 @@
     opacity: 0;
     transform: translate3d(0, 10%, 0) scale(0.62, 0.52);
   }
+
   32% {
     opacity: 0.72;
     transform: translate3d(0, 0%, 0) scale(1.02, 1);
   }
+
   70% {
     opacity: 0.4;
     transform: translate3d(0, -4%, 0) scale(1.16, 1.1);
   }
+
   100% {
     opacity: 0;
     transform: translate3d(0, -10%, 0) scale(1.26, 1.06);
@@ -287,12 +331,15 @@
   0% {
     opacity: 0;
   }
+
   28% {
     opacity: 0.88;
   }
+
   68% {
     opacity: 0.56;
   }
+
   100% {
     opacity: 0;
   }
@@ -304,10 +351,12 @@
     opacity: 0;
     transform: translate3d(0, 0, 0) scale(0.45);
   }
+
   26% {
     opacity: var(--mote-op, 0.7);
     transform: translate3d(calc(var(--mote-dx, 0px) * 0.32), calc(var(--mote-dy, -100px) * 0.28), 0) scale(1);
   }
+
   100% {
     opacity: 0;
     transform: translate3d(var(--mote-dx, 0px), var(--mote-dy, -100px), 0) scale(0.32);
@@ -321,15 +370,18 @@
     transform: translate3d(0, 0, 0) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(1);
     animation-timing-function: ease-out;
   }
+
   24% {
     opacity: 1;
     transform: translate3d(8%, -20%, 20px) rotateX(34deg) rotateY(-10deg) rotateZ(12deg) scale(1.02);
     animation-timing-function: cubic-bezier(0.22, 0.85, 0.36, 1);
   }
+
   72% {
     opacity: 0.9;
     transform: translate3d(76%, -148%, 48px) rotateX(56deg) rotateY(-24deg) rotateZ(40deg) scale(0.88);
   }
+
   100% {
     opacity: 0;
     transform: translate3d(132%, -232%, 66px) rotateX(70deg) rotateY(-34deg) rotateZ(58deg) scale(0.76);
@@ -342,10 +394,12 @@
     opacity: 0;
     transform: scaleX(0.4);
   }
+
   30% {
     opacity: 1;
     transform: scaleX(1);
   }
+
   100% {
     opacity: 0.92;
     transform: scaleX(1);
@@ -359,10 +413,12 @@
     transform: translate3d(0, 0, 0) scale(1);
     animation-timing-function: cubic-bezier(0.32, 0.02, 0.24, 1);
   }
+
   44% {
     opacity: 0.92;
     transform: translate3d(0, 26%, 0) scale(0.98);
   }
+
   100% {
     opacity: 0;
     transform: translate3d(0, 68%, 0) scale(0.95);
@@ -375,6 +431,7 @@
     transform: translate3d(0, 56px, 0) scale(0.88);
     animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   }
+
   100% {
     opacity: 1;
     transform: translate3d(0, 0, 0) scale(1);
@@ -382,10 +439,12 @@
 }
 
 @keyframes swipeHintLeft {
+
   0%,
   100% {
     transform: translate3d(0, 0, 0);
   }
+
   50% {
     transform: translate3d(-4px, 0, 0);
   }
@@ -396,10 +455,12 @@
     opacity: 0;
     transform: scale(0.4);
   }
+
   35% {
     opacity: 1;
     transform: scale(1.25);
   }
+
   100% {
     opacity: 0;
     transform: scale(1.9);
@@ -411,10 +472,12 @@
     opacity: 0;
     transform: scale(0.55) rotate(0deg);
   }
+
   30% {
     opacity: 1;
     transform: scale(1.08) rotate(35deg);
   }
+
   100% {
     opacity: 0.25;
     transform: scale(1.28) rotate(90deg);
@@ -449,16 +512,14 @@
 
 /* 改用靜態金屬漸層邊框，消除 Android 翻牌時每格重繪 background-position 嘅卡頓 */
 .frame-ssr {
-  background: linear-gradient(
-    132deg,
-    #f59e0b 0%,
-    #fef08a 20%,
-    #f9a8d4 40%,
-    #c084fc 58%,
-    #7dd3fc 76%,
-    #fde047 90%,
-    #f59e0b 100%
-  );
+  background: linear-gradient(132deg,
+      #f59e0b 0%,
+      #fef08a 20%,
+      #f9a8d4 40%,
+      #c084fc 58%,
+      #7dd3fc 76%,
+      #fde047 90%,
+      #f59e0b 100%);
   box-shadow:
     0 10px 24px -6px rgba(251, 191, 36, 0.5),
     0 0 18px rgba(244, 114, 182, 0.28);
@@ -466,13 +527,11 @@
 
 /* SSR 自然珍珠微光（純 rgba 漸層，安全無黑底合成問題） */
 .ssr-prism-grain {
-  background-image: repeating-linear-gradient(
-    -45deg,
-    rgba(255, 255, 255, 0.036) 0px,
-    rgba(255, 255, 255, 0.036) 1px,
-    transparent 1px,
-    transparent 6px
-  );
+  background-image: repeating-linear-gradient(-45deg,
+      rgba(255, 255, 255, 0.036) 0px,
+      rgba(255, 255, 255, 0.036) 1px,
+      transparent 1px,
+      transparent 6px);
   opacity: 0.55;
   z-index: 2;
   pointer-events: none;
@@ -480,23 +539,19 @@
 
 .ssr-pearl-sheen {
   background:
-    radial-gradient(
-      circle at var(--foil-x, 38%) var(--foil-y, 30%),
+    radial-gradient(circle at var(--foil-x, 38%) var(--foil-y, 30%),
       rgba(255, 255, 255, 0.36) 0%,
       rgba(255, 240, 200, 0.18) 22%,
       rgba(244, 212, 236, 0.14) 42%,
       rgba(198, 230, 255, 0.14) 58%,
-      transparent 76%
-    ),
-    linear-gradient(
-      132deg,
+      transparent 76%),
+    linear-gradient(132deg,
       transparent 10%,
       rgba(255, 245, 218, 0.1) 30%,
       rgba(255, 255, 255, 0.18) 48%,
       rgba(218, 236, 255, 0.12) 64%,
       rgba(255, 218, 238, 0.1) 76%,
-      transparent 90%
-    );
+      transparent 90%);
   opacity: var(--foil-op, 0.5);
   z-index: 2;
   pointer-events: none;
@@ -510,16 +565,14 @@
   left: -40%;
   right: auto;
   width: 180%;
-  background: linear-gradient(
-    114deg,
-    transparent 18%,
-    rgba(255, 238, 196, 0.14) 30%,
-    rgba(255, 255, 255, 0.32) 43%,
-    rgba(255, 255, 255, 0.5) 50%,
-    rgba(214, 240, 255, 0.28) 57%,
-    rgba(252, 210, 236, 0.16) 66%,
-    transparent 80%
-  );
+  background: linear-gradient(114deg,
+      transparent 18%,
+      rgba(255, 238, 196, 0.14) 30%,
+      rgba(255, 255, 255, 0.32) 43%,
+      rgba(255, 255, 255, 0.5) 50%,
+      rgba(214, 240, 255, 0.28) 57%,
+      rgba(252, 210, 236, 0.16) 66%,
+      transparent 80%);
   z-index: 2;
   pointer-events: none;
   will-change: transform, opacity;
@@ -536,14 +589,12 @@
   z-index: 4;
   pointer-events: none;
   will-change: transform, opacity;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(255, 248, 225, 0.18) 24%,
-    rgba(255, 255, 255, 0.68) 50%,
-    rgba(225, 242, 255, 0.24) 76%,
-    transparent 100%
-  );
+  background: linear-gradient(90deg,
+      transparent 0%,
+      rgba(255, 248, 225, 0.18) 24%,
+      rgba(255, 255, 255, 0.68) 50%,
+      rgba(225, 242, 255, 0.24) 76%,
+      transparent 100%);
   animation: ssrSpecularSlash 0.78s cubic-bezier(0.22, 1, 0.36, 1) 0.36s both;
 }
 
@@ -579,26 +630,7 @@
   animation-delay: var(--stamp-delay, 0.6s);
 }
 
-/* 卡包互動動畫 class（鎖定獨立合成層，減少手機旋轉／封口封尾閃爍） */
 .pack-half-mask {
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    #000 0%,
-    #000 84%,
-    transparent 100%
-  );
-  mask-image: linear-gradient(
-    to bottom,
-    #000 0%,
-    #000 84%,
-    transparent 100%
-  );
-  transform: translateZ(0);
-  -webkit-transform: translateZ(0);
-  isolation: isolate;
-}
-.pack-half-mask,
-.pack-half-mask * {
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
 }
@@ -624,111 +656,92 @@
 .pack-natural-seam {
   transform-origin: 50% 50%;
   will-change: transform, opacity;
-  background: radial-gradient(
-    ellipse 46% 44% at 50% 50%,
-    rgba(255, 255, 255, 0.86) 0%,
-    rgba(255, 248, 232, 0.44) 34%,
-    rgba(224, 242, 254, 0.14) 64%,
-    transparent 88%
-  );
+  background: radial-gradient(ellipse 46% 44% at 50% 50%,
+      rgba(255, 255, 255, 0.86) 0%,
+      rgba(255, 248, 232, 0.44) 34%,
+      rgba(224, 242, 254, 0.14) 64%,
+      transparent 88%);
   animation: packNaturalSeam 0.68s cubic-bezier(0.22, 1, 0.36, 1) 0.06s both;
 }
 
 .pack-natural-seam-ssr {
-  background: radial-gradient(
-    ellipse 46% 44% at 50% 50%,
-    rgba(255, 255, 255, 0.92) 0%,
-    rgba(254, 240, 138, 0.56) 34%,
-    rgba(253, 224, 71, 0.18) 64%,
-    transparent 88%
-  );
+  background: radial-gradient(ellipse 46% 44% at 50% 50%,
+      rgba(255, 255, 255, 0.92) 0%,
+      rgba(254, 240, 138, 0.56) 34%,
+      rgba(253, 224, 71, 0.18) 64%,
+      transparent 88%);
 }
 
 .pack-natural-bloom {
   transform-origin: 50% 58%;
   will-change: transform, opacity;
-  background: radial-gradient(
-    ellipse 44% 44% at 50% 52%,
-    rgba(255, 255, 255, 0.88) 0%,
-    rgba(255, 248, 232, 0.54) 24%,
-    rgba(224, 242, 254, 0.24) 48%,
-    rgba(245, 208, 254, 0.08) 68%,
-    transparent 88%
-  );
+  background: radial-gradient(ellipse 44% 44% at 50% 52%,
+      rgba(255, 255, 255, 0.88) 0%,
+      rgba(255, 248, 232, 0.54) 24%,
+      rgba(224, 242, 254, 0.24) 48%,
+      rgba(245, 208, 254, 0.08) 68%,
+      transparent 88%);
   animation: packNaturalBloom 0.84s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
 }
 
 .pack-natural-bloom-ssr {
-  background: radial-gradient(
-    ellipse 45% 44% at 50% 52%,
-    rgba(255, 255, 255, 0.94) 0%,
-    rgba(254, 243, 199, 0.64) 24%,
-    rgba(253, 224, 71, 0.28) 48%,
-    rgba(249, 168, 212, 0.1) 68%,
-    transparent 88%
-  );
+  background: radial-gradient(ellipse 45% 44% at 50% 52%,
+      rgba(255, 255, 255, 0.94) 0%,
+      rgba(254, 243, 199, 0.64) 24%,
+      rgba(253, 224, 71, 0.28) 48%,
+      rgba(249, 168, 212, 0.1) 68%,
+      transparent 88%);
 }
 
 .pack-natural-wash {
   transform-origin: 50% 56%;
   will-change: transform, opacity;
-  background: radial-gradient(
-    ellipse 45% 44% at 50% 50%,
-    rgba(255, 246, 228, 0.38) 0%,
-    rgba(216, 180, 254, 0.18) 34%,
-    rgba(186, 230, 253, 0.08) 60%,
-    transparent 84%
-  );
+  background: radial-gradient(ellipse 45% 44% at 50% 50%,
+      rgba(255, 246, 228, 0.38) 0%,
+      rgba(216, 180, 254, 0.18) 34%,
+      rgba(186, 230, 253, 0.08) 60%,
+      transparent 84%);
   animation: packNaturalWash 0.86s ease-out 0.08s both;
 }
 
 .pack-natural-wash-ssr {
-  background: radial-gradient(
-    ellipse 45% 44% at 50% 50%,
-    rgba(254, 240, 138, 0.44) 0%,
-    rgba(251, 191, 36, 0.2) 34%,
-    rgba(249, 168, 212, 0.09) 60%,
-    transparent 84%
-  );
+  background: radial-gradient(ellipse 45% 44% at 50% 50%,
+      rgba(254, 240, 138, 0.44) 0%,
+      rgba(251, 191, 36, 0.2) 34%,
+      rgba(249, 168, 212, 0.09) 60%,
+      transparent 84%);
 }
 
 .pack-natural-spill {
   will-change: opacity;
-  background: radial-gradient(
-    ellipse 48% 82% at 50% 0%,
-    rgba(255, 255, 255, 0.56) 0%,
-    rgba(255, 248, 224, 0.24) 40%,
-    rgba(224, 242, 254, 0.06) 70%,
-    transparent 88%
-  );
+  background: radial-gradient(ellipse 48% 82% at 50% 0%,
+      rgba(255, 255, 255, 0.56) 0%,
+      rgba(255, 248, 224, 0.24) 40%,
+      rgba(224, 242, 254, 0.06) 70%,
+      transparent 88%);
   animation: packNaturalSpill 0.78s ease-out 0.1s both;
 }
 
 .pack-natural-spill-ssr {
-  background: radial-gradient(
-    ellipse 48% 84% at 50% 0%,
-    rgba(255, 255, 255, 0.66) 0%,
-    rgba(254, 240, 138, 0.32) 40%,
-    rgba(249, 168, 212, 0.08) 70%,
-    transparent 88%
-  );
+  background: radial-gradient(ellipse 48% 84% at 50% 0%,
+      rgba(255, 255, 255, 0.66) 0%,
+      rgba(254, 240, 138, 0.32) 40%,
+      rgba(249, 168, 212, 0.08) 70%,
+      transparent 88%);
 }
 
 .pack-natural-mote {
   will-change: transform, opacity;
-  animation: packNaturalMote var(--mote-dur, 0.8s) cubic-bezier(0.22, 1, 0.36, 1)
-    var(--mote-delay, 0.14s) both;
+  animation: packNaturalMote var(--mote-dur, 0.8s) cubic-bezier(0.22, 1, 0.36, 1) var(--mote-delay, 0.14s) both;
 }
 
 .pack-holo-lip {
-  background: linear-gradient(
-    90deg,
-    rgba(147, 197, 253, 0.92) 0%,
-    rgba(249, 168, 212, 0.9) 24%,
-    rgba(255, 255, 255, 0.98) 48%,
-    rgba(254, 240, 138, 0.92) 70%,
-    rgba(103, 232, 249, 0.92) 100%
-  );
+  background: linear-gradient(90deg,
+      rgba(147, 197, 253, 0.92) 0%,
+      rgba(249, 168, 212, 0.9) 24%,
+      rgba(255, 255, 255, 0.98) 48%,
+      rgba(254, 240, 138, 0.92) 70%,
+      rgba(103, 232, 249, 0.92) 100%);
   animation: packHoloLipReveal 0.34s ease-out 0.12s both;
 }
 
@@ -748,25 +761,21 @@
 
 /* SSR 微光提示：改用獨立 radial-gradient 圖層做 opacity 呼吸，60fps 無重繪 */
 .ssr-pack-aura {
-  background: radial-gradient(
-    ellipse 48% 48% at center,
-    rgba(253, 224, 71, 0.44) 0%,
-    rgba(251, 191, 36, 0.22) 38%,
-    rgba(244, 114, 182, 0.1) 60%,
-    transparent 84%
-  );
+  background: radial-gradient(ellipse 48% 48% at center,
+      rgba(253, 224, 71, 0.44) 0%,
+      rgba(251, 191, 36, 0.22) 38%,
+      rgba(244, 114, 182, 0.1) 60%,
+      transparent 84%);
   will-change: transform, opacity;
   animation: ssrAuraPulse 2.3s ease-in-out infinite;
 }
 
 .ssr-card-aura {
-  background: radial-gradient(
-    ellipse 48% 48% at center,
-    rgba(253, 224, 71, 0.46) 0%,
-    rgba(251, 191, 36, 0.2) 40%,
-    rgba(249, 168, 212, 0.1) 62%,
-    transparent 84%
-  );
+  background: radial-gradient(ellipse 48% 48% at center,
+      rgba(253, 224, 71, 0.46) 0%,
+      rgba(251, 191, 36, 0.2) 40%,
+      rgba(249, 168, 212, 0.1) 62%,
+      transparent 84%);
   will-change: transform, opacity;
   animation: ssrAuraPulse 2.1s ease-in-out infinite;
 }
@@ -785,14 +794,12 @@
   left: 0;
   width: 48%;
   z-index: 5;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(254, 240, 138, 0.14) 32%,
-    rgba(255, 255, 255, 0.36) 50%,
-    rgba(254, 240, 138, 0.14) 68%,
-    transparent 100%
-  );
+  background: linear-gradient(90deg,
+      transparent 0%,
+      rgba(254, 240, 138, 0.14) 32%,
+      rgba(255, 255, 255, 0.36) 50%,
+      rgba(254, 240, 138, 0.14) 68%,
+      transparent 100%);
   pointer-events: none;
   will-change: transform;
   animation: ssrSweep 3s ease-in-out infinite;
@@ -846,6 +853,7 @@
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
@@ -859,18 +867,22 @@
     opacity: 1;
     transform: translate3d(0, 0, 0) rotate(0deg) scaleX(1) scaleY(1);
   }
+
   14% {
     opacity: 1;
     transform: translate3d(2%, -18%, 0) rotate(-3.5deg) scaleX(1.01) scaleY(0.92);
   }
+
   42% {
     opacity: 1;
     transform: translate3d(48%, -145%, 0) rotate(18deg) scale(0.92);
   }
+
   78% {
     opacity: 0.9;
     transform: translate3d(132%, -255%, 0) rotate(40deg) scale(0.84);
   }
+
   100% {
     opacity: 0;
     transform: translate3d(175%, -310%, 0) rotate(50deg) scale(0.78);
@@ -882,14 +894,17 @@
     opacity: 0;
     transform: translate3d(-50%, -50%, 0) scaleX(0.2) scaleY(0.5);
   }
+
   24% {
     opacity: 1;
     transform: translate3d(-50%, -50%, 0) scaleX(1.05) scaleY(1.15);
   }
+
   55% {
     opacity: 0.72;
     transform: translate3d(-50%, -50%, 0) scaleX(1.18) scaleY(0.85);
   }
+
   100% {
     opacity: 0;
     transform: translate3d(-50%, -50%, 0) scaleX(1.28) scaleY(0.25);
@@ -901,36 +916,44 @@
     opacity: 0;
     transform: translate3d(0, -92%, 0) scale(0.96, 0.72);
   }
+
   18% {
     opacity: 1;
     transform: translate3d(0, -96%, 0) scale(1.02, 1);
   }
+
   48% {
     opacity: 0.85;
     transform: translate3d(2%, -112%, 0) scale(1.05, 1.08);
   }
+
   100% {
     opacity: 0;
     transform: translate3d(6%, -155%, 0) scale(1.08, 0.9);
   }
 }
+
 @keyframes packRaysFan {
   0% {
     opacity: 0;
     transform: translate3d(-50%, 14%, 0) scale(0.72, 0.24);
   }
+
   18% {
     opacity: 0.92;
     transform: translate3d(-50%, 8%, 0) scale(1.04, 0.94);
   }
+
   44% {
     opacity: 0.96;
     transform: translate3d(-50%, 5%, 0) scale(1.12, 1.08);
   }
+
   74% {
     opacity: 0.62;
     transform: translate3d(-50%, 2%, 0) scale(1.18, 1.12);
   }
+
   100% {
     opacity: 0;
     transform: translate3d(-50%, 0%, 0) scale(1.22, 1.16);
@@ -942,6 +965,7 @@
     opacity: 0;
     transform: translate3d(0, -88%, 0) scaleY(0.7);
   }
+
   100% {
     opacity: 1;
     transform: translate3d(0, -94%, 0) scaleY(1);
@@ -953,14 +977,17 @@
     opacity: 1;
     transform: translate3d(0, 0%, 0) scale(1) rotate(0deg);
   }
+
   20% {
     opacity: 1;
     transform: translate3d(0, 8%, 0) scale(0.99) rotate(0deg);
   }
+
   72% {
     opacity: 0.92;
     transform: translate3d(0, 86%, 0) scale(0.96) rotate(1.5deg);
   }
+
   100% {
     opacity: 0;
     transform: translate3d(0, 128%, 0) scale(0.94) rotate(2deg);
@@ -976,24 +1003,20 @@
 .pack-slice-flash {
   mix-blend-mode: screen;
   will-change: transform, opacity;
-  background: radial-gradient(
-    ellipse closest-side,
-    rgba(255, 255, 255, 0.98) 0%,
-    rgba(254, 240, 138, 0.88) 28%,
-    rgba(125, 211, 252, 0.52) 60%,
-    transparent 100%
-  );
+  background: radial-gradient(ellipse closest-side,
+      rgba(255, 255, 255, 0.98) 0%,
+      rgba(254, 240, 138, 0.88) 28%,
+      rgba(125, 211, 252, 0.52) 60%,
+      transparent 100%);
   animation: packSliceFlash 0.38s ease-out forwards;
 }
 
 .pack-slice-flash-ssr {
-  background: radial-gradient(
-    ellipse closest-side,
-    rgba(255, 255, 255, 1) 0%,
-    rgba(253, 224, 71, 0.94) 30%,
-    rgba(249, 168, 212, 0.56) 62%,
-    transparent 100%
-  );
+  background: radial-gradient(ellipse closest-side,
+      rgba(255, 255, 255, 1) 0%,
+      rgba(253, 224, 71, 0.94) 30%,
+      rgba(249, 168, 212, 0.56) 62%,
+      transparent 100%);
 }
 
 .pack-rip-flash {
@@ -1042,6 +1065,7 @@
     opacity: 0;
     transform: translate3d(0, 12px, 0) scale(0.92);
   }
+
   100% {
     opacity: 1;
     transform: translate3d(0, 0, 0) scale(1);
@@ -1056,9 +1080,4 @@
   will-change: transform;
   -webkit-transform-style: flat;
   transform-style: flat;
-  transform: perspective(1200px) translateZ(0);
-  -webkit-transform: perspective(1200px) translateZ(0);
-  -webkit-backface-visibility: hidden;
-  backface-visibility: hidden;
 }
-

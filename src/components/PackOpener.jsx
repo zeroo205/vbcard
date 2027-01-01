@@ -119,18 +119,20 @@ function getCarouselSlotLayout(slotIdx, degOffset, radius) {
   const ry = -Math.sin(rad) * 26;
   const depthNorm = (Math.cos(rad) + 1) / 2; // 1 = front, 0 = back
   const zIndex = Math.round(depthNorm * 100);
-  const shift = Math.sin(rad) * 46;
-  const veilOp = Math.min(0.76, (1 - depthNorm) * 0.85);
+  const bgPosX = 50 - Math.sin(rad) * 46;
+  const veilAlpha = Math.min(0.76, (1 - depthNorm) * 0.85) * 0.8;
+  const isHidden = depthNorm < 0.08;
 
   return {
-    transform: `perspective(1200px) translate3d(${screenX.toFixed(1)}px, ${(
+    transform: `translate3d(${screenX.toFixed(1)}px, ${(
       (1 - depthNorm) *
       10
     ).toFixed(1)}px, 0) scale(${s.toFixed(4)}) rotateY(${ry.toFixed(1)}deg)`,
     opacity: "1",
+    visibility: isHidden ? "hidden" : "visible",
     zIndex: String(zIndex),
-    foilTransform: `translate3d(${shift.toFixed(1)}%, 0, 0)`,
-    veilOpacity: veilOp.toFixed(3),
+    foilBgPosition: `${bgPosX.toFixed(1)}% 0%`,
+    veilBackground: `rgba(2, 6, 23, ${veilAlpha.toFixed(3)})`,
   };
 }
 
@@ -302,12 +304,12 @@ function PackTopStrip({
 
   const borderClass = showSSR
     ? "border-amber-200/95 ssr-pack-glow"
-    : "border-emerald-200/35";
+    : "border-emerald-300/70";
 
   return (
     <div
       onClick={onTopStripTap}
-      className={`relative z-30 flex h-11 w-full shrink-0 flex-col justify-between overflow-hidden rounded-t-[4px] border-x border-t bg-gradient-to-b from-emerald-500 via-emerald-600 to-emerald-800 sm:h-12 ${borderClass} ${isTearing ? "pack-header-strip-fly" : ""
+      className={`relative z-30 flex h-11 w-full shrink-0 flex-col justify-between overflow-hidden rounded-t-[4px] border-x border-t bg-emerald-700 bg-gradient-to-b from-emerald-500 via-emerald-600 to-emerald-800 sm:h-12 ${borderClass} ${isTearing ? "pack-header-strip-fly" : ""
         }`}
     >
       {!topStripErr ? (
@@ -316,13 +318,7 @@ function PackTopStrip({
           alt=""
           draggable={false}
           loading="eager"
-          decoding="sync"
           onError={onTopStripErr}
-          style={{
-            transform: "translateZ(0)",
-            backfaceVisibility: "hidden",
-            WebkitBackfaceVisibility: "hidden",
-          }}
           className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
         />
       ) : (
@@ -343,7 +339,7 @@ function PackTopStrip({
 
       <div className="relative z-20 flex flex-1 items-center justify-center text-[10px] font-black tracking-widest text-white uppercase">
         {showTearHint ? (
-          <span className="rounded-full bg-slate-950/45 px-2.5 py-0.5 shadow-sm drop-shadow-[0_1px_2px_rgba(0,0,0,0.75)] backdrop-blur-[1px]">
+          <span className="rounded-full bg-slate-950/70 px-2.5 py-0.5 shadow-sm drop-shadow-[0_1px_2px_rgba(0,0,0,0.75)]">
             ✂ 沿虛線滑開卡包
           </span>
         ) : null}
@@ -410,8 +406,6 @@ function PackTearFrontOverlay({
   showSSR = false,
   topStripErr = false,
   onTopStripErr,
-  tearRipErr = false,
-  onTearRipErr,
 }) {
   return (
     <div
@@ -477,8 +471,8 @@ function FoilPackVisual({
   isTearing = false,
   isDropping = false,
   showCenterFoil = false,
-  initialFoilTransform = "translate3d(-12%, 0, 0)",
-  initialVeilOpacity = "0",
+  initialFoilBgPosition = "50% 0%",
+  initialVeilBackground = "rgba(2, 6, 23, 0)",
   foilRef,
   veilRef,
   tearBarRef,
@@ -566,7 +560,7 @@ function FoilPackVisual({
 
       <div
         className={`relative z-20 flex min-h-0 w-full flex-1 flex-col items-center justify-between overflow-hidden rounded-b-[4px] border-x border-b bg-emerald-950 bg-gradient-to-br ${BLIND_PACK_STYLE.gradient} ${borderClass} ${showSSR && !isDropping ? "ssr-sheen-clean" : ""
-          } ${isTearing || isDropping ? "border-t-0" : ""}`}
+          } ${isTearing || isDropping ? "border-t-0" : "-mt-px"}`}
       >
         {!bodyImgFailed ? (
           <img
@@ -574,13 +568,7 @@ function FoilPackVisual({
             alt="卡包"
             draggable={false}
             loading="eager"
-            decoding="sync"
             onError={() => onAssetError?.("bodyFoil")}
-            style={{
-              transform: "translateZ(0)",
-              backfaceVisibility: "hidden",
-              WebkitBackfaceVisibility: "hidden",
-            }}
             className="absolute inset-0 h-full w-full object-cover object-center"
           />
         ) : null}
@@ -588,20 +576,14 @@ function FoilPackVisual({
         {!imgErrs.centerSeam ? (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-1/2 z-[5] w-[11%] -translate-x-1/2 overflow-hidden border-x border-white/35 shadow-[0_0_10px_rgba(0,0,0,0.3)]"
+            className="pointer-events-none absolute inset-y-0 left-1/2 z-[5] w-[11%] -translate-x-1/2 overflow-hidden border-x border-white/35"
           >
             <img
               src={PACK_LAYER_ASSETS.centerSeam}
               alt=""
               draggable={false}
               loading="eager"
-              decoding="sync"
               onError={() => onAssetError?.("centerSeam")}
-              style={{
-                transform: "translateZ(0)",
-                backfaceVisibility: "hidden",
-                WebkitBackfaceVisibility: "hidden",
-              }}
               className="h-full w-full object-cover object-center"
             />
             <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/25 via-transparent to-black/25" />
@@ -613,12 +595,6 @@ function FoilPackVisual({
             aria-hidden="true"
             className={`pack-natural-spill pointer-events-none absolute inset-x-0 top-0 z-30 h-20 ${showSSR ? "pack-natural-spill-ssr" : ""
               }`}
-          />
-        ) : null}
-        {(isTearing || isDropping) && imgErrs.openLip ? (
-          <div
-            aria-hidden="true"
-            className="pack-holo-lip pointer-events-none absolute inset-x-0 top-0 z-30 h-[5px]"
           />
         ) : null}
 
@@ -647,24 +623,35 @@ function FoilPackVisual({
           className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-6 bg-gradient-to-t from-black/32 to-transparent"
         />
 
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-10 overflow-hidden"
-        >
+        {showCenterFoil ? (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-10 overflow-hidden"
+          >
+            <div
+              style={{
+                width: "160%",
+                left: "-30%",
+                background:
+                  "linear-gradient(112deg, transparent 22%, rgba(255,255,255,0.08) 38%, rgba(255,255,255,0.4) 50%, rgba(212,240,255,0.16) 58%, transparent 74%)",
+              }}
+              className="pack-center-foil-anim absolute -inset-y-6"
+            />
+          </div>
+        ) : (
           <div
             ref={foilRef}
+            aria-hidden="true"
             style={{
-              width: "160%",
-              left: "-30%",
-              background:
-                "linear-gradient(112deg, transparent 22%, rgba(255,255,255,0.08) 38%, rgba(255,255,255,0.4) 50%, rgba(212,240,255,0.16) 58%, transparent 74%)",
-              transform: initialFoilTransform,
-              opacity: showCenterFoil ? undefined : 0.42,
+              backgroundImage:
+                "linear-gradient(112deg, transparent 36%, rgba(255,255,255,0.034) 44%, rgba(255,255,255,0.168) 50%, rgba(212,240,255,0.067) 55%, transparent 64%)",
+              backgroundSize: "240% 100%",
+              backgroundRepeat: "no-repeat",
+              backgroundPosition: initialFoilBgPosition,
             }}
-            className={`absolute -inset-y-6 ${showCenterFoil ? "pack-center-foil-anim" : ""
-              }`}
+            className="pointer-events-none absolute inset-0 z-10"
           />
-        </div>
+        )}
 
         <div className="flex-1" />
 
@@ -682,7 +669,7 @@ function FoilPackVisual({
         <div className="relative z-10 w-full">
           <div className="h-px w-full bg-white/35" />
           <div
-            className="h-3.5 w-full bg-emerald-950/75"
+            className="h-3.5 w-full bg-emerald-950"
             style={{ backgroundImage: crimpBg }}
           />
         </div>
@@ -692,8 +679,8 @@ function FoilPackVisual({
         <div
           ref={veilRef}
           aria-hidden="true"
-          style={{ opacity: initialVeilOpacity }}
-          className="pointer-events-none absolute inset-0 z-50 rounded-[4px] bg-slate-950/80"
+          style={{ backgroundColor: initialVeilBackground }}
+          className="pointer-events-none absolute inset-0 z-50 rounded-[4px]"
         />
       ) : null}
     </div>
@@ -709,6 +696,7 @@ function FlipRevealCard({
   isWide = false,
   canGoNext = false,
   nextCardRef = null,
+  prevCardRef = null,
   nextRestOffset = null,
   exitLeftOffset = REVEAL_EXIT_LEFT,
   exitRightOffset = REVEAL_EXIT_RIGHT,
@@ -788,6 +776,8 @@ function FlipRevealCard({
 
   const onMetricsChangeRef = useRef(onMetricsChange);
   onMetricsChangeRef.current = onMetricsChange;
+  const onDismissNextRef = useRef(onDismissNext);
+  onDismissNextRef.current = onDismissNext;
 
   const reportMetrics = useCallback((isLand, ratio = null) => {
     const hasValidRatio =
@@ -854,15 +844,24 @@ function FlipRevealCard({
       ? `transform 360ms ${RESET_EASE}, opacity 320ms ease`
       : "none";
     const nextEl = canGoNext ? nextCardRef?.current : null;
-    const restTarget =
-      isBrowsing && dragDirRef.current === "right"
-        ? BROWSE_PREV_REST
-        : nextRestOffset;
-    if (nextEl && restTarget) {
+    const prevEl = canGoNext && isBrowsing ? prevCardRef?.current : null;
+    const hasDistinctPrev = Boolean(prevEl && prevEl !== nextEl);
+
+    if (nextEl && nextRestOffset) {
+      const restTarget =
+        isBrowsing && !hasDistinctPrev && dragDirRef.current === "right"
+          ? BROWSE_PREV_REST
+          : nextRestOffset;
       nextEl.style.transition = tr;
       nextEl.style.transform = formatOffsetTransform(restTarget);
       nextEl.style.opacity = String(restTarget.opacity);
       nextEl.style.zIndex = "17";
+    }
+    if (hasDistinctPrev) {
+      prevEl.style.transition = tr;
+      prevEl.style.transform = formatOffsetTransform(BROWSE_PREV_REST);
+      prevEl.style.opacity = String(BROWSE_PREV_REST.opacity);
+      prevEl.style.zIndex = "16";
     }
     if (animated) {
       dragDirRef.current = null;
@@ -917,17 +916,39 @@ function FlipRevealCard({
     el.style.opacity = String(activeCur.opacity);
 
     const nextEl = nextCardRef?.current;
+    const prevEl = isBrowsing ? prevCardRef?.current || nextEl : nextEl;
+    const incomingEl = isBrowsing && dir === "right" ? prevEl : nextEl;
+    const otherEl =
+      isBrowsing && incomingEl
+        ? incomingEl === prevEl
+          ? nextEl && nextEl !== prevEl
+            ? nextEl
+            : null
+          : prevEl && prevEl !== nextEl
+            ? prevEl
+            : null
+        : null;
+
+    if (otherEl) {
+      const otherRest =
+        otherEl === nextEl ? BROWSE_NEXT_REST : BROWSE_PREV_REST;
+      otherEl.style.zIndex = "16";
+      otherEl.style.transition = "none";
+      otherEl.style.transform = formatOffsetTransform(otherRest);
+      otherEl.style.opacity = String(otherRest.opacity);
+    }
+
     const entryStart = isBrowsing
       ? dir === "right"
         ? BROWSE_PREV_REST
         : BROWSE_NEXT_REST
       : nextRestOffset;
-    if (nextEl && entryStart) {
+    if (incomingEl && entryStart) {
       const nextCur = interpolateOffset(entryStart, centerOffset, progress);
-      nextEl.style.zIndex = isBrowsing ? "19" : "17";
-      nextEl.style.transition = "none";
-      nextEl.style.transform = formatOffsetTransform(nextCur);
-      nextEl.style.opacity = String(nextCur.opacity);
+      incomingEl.style.zIndex = isBrowsing ? "19" : "17";
+      incomingEl.style.transition = "none";
+      incomingEl.style.transform = formatOffsetTransform(nextCur);
+      incomingEl.style.opacity = String(nextCur.opacity);
     }
   }
 
@@ -937,6 +958,18 @@ function FlipRevealCard({
     const dir = direction === "right" ? "right" : "left";
     const el = cardWrapRef.current;
     const nextEl = nextCardRef?.current;
+    const prevEl = isBrowsing ? prevCardRef?.current || nextEl : nextEl;
+    const incomingEl = isBrowsing && dir === "right" ? prevEl : nextEl;
+    const otherEl =
+      isBrowsing && incomingEl
+        ? incomingEl === prevEl
+          ? nextEl && nextEl !== prevEl
+            ? nextEl
+            : null
+          : prevEl && prevEl !== nextEl
+            ? prevEl
+            : null
+        : null;
     const exitTarget = dir === "right" ? exitRightOffset : exitLeftOffset;
 
     if (el) {
@@ -945,39 +978,51 @@ function FlipRevealCard({
       el.style.transform = formatOffsetTransform(exitTarget);
       el.style.opacity = String(exitTarget.opacity);
     }
-    if (nextEl) {
+    if (otherEl) {
+      const otherRest =
+        otherEl === nextEl ? BROWSE_NEXT_REST : BROWSE_PREV_REST;
+      otherEl.style.zIndex = "16";
+      otherEl.style.transition = "none";
+      otherEl.style.transform = formatOffsetTransform(otherRest);
+      otherEl.style.opacity = String(otherRest.opacity);
+    }
+    if (incomingEl) {
       if (isBrowsing && dragDirRef.current !== dir) {
         const entryStart =
           dir === "right" ? BROWSE_PREV_REST : BROWSE_NEXT_REST;
-        nextEl.style.transition = "none";
-        nextEl.style.transform = formatOffsetTransform(entryStart);
-        nextEl.style.opacity = String(entryStart.opacity);
-        void nextEl.offsetWidth;
+        incomingEl.style.transition = "none";
+        incomingEl.style.transform = formatOffsetTransform(entryStart);
+        incomingEl.style.opacity = String(entryStart.opacity);
+        void incomingEl.offsetWidth;
       }
-      nextEl.style.zIndex = isBrowsing ? "19" : "17";
-      nextEl.style.transition = `transform ${SWIPE_DURATION_MS}ms ${RESET_EASE}, opacity 320ms ease`;
-      nextEl.style.transform = "translate3d(0px, 0px, 0) scale(1) rotate(0deg)";
-      nextEl.style.opacity = "1";
+      incomingEl.style.zIndex = isBrowsing ? "19" : "17";
+      incomingEl.style.transition = `transform ${SWIPE_DURATION_MS}ms ${RESET_EASE}, opacity 320ms ease`;
+      incomingEl.style.transform = "translate3d(0px, 0px, 0) scale(1) rotate(0deg)";
+      incomingEl.style.opacity = "1";
     }
     dragDirRef.current = null;
 
     swipeTimerRef.current = window.setTimeout(() => {
       swipeTimerRef.current = 0;
-      if (onDismissNext) onDismissNext();
+      if (onDismissNextRef.current) onDismissNextRef.current(dir);
     }, SWIPE_DURATION_MS - 15);
   }
 
+  const triggerSwipeNextRef = useRef(triggerSwipeNext);
+  triggerSwipeNextRef.current = triggerSwipeNext;
+
   useEffect(() => {
     if (!swipeActionsRef) return undefined;
-    swipeActionsRef.current = {
-      next: triggerSwipeNext,
+    const api = {
+      next: (direction = "left") => triggerSwipeNextRef.current(direction),
     };
+    swipeActionsRef.current = api;
     return () => {
-      if (swipeActionsRef.current) {
+      if (swipeActionsRef.current === api) {
         swipeActionsRef.current = null;
       }
     };
-  });
+  }, [swipeActionsRef]);
 
   function handlePointerDown(e) {
     if (transitioningRef.current || pointerStateRef.current.active) return;
@@ -1258,6 +1303,7 @@ export default function PackOpener({
   packSize = 1,
   drawnCards = [],
   newFlags = [],
+  drawKey = null,
   onComplete,
   onInspectCard,
   onRevealRarityChange,
@@ -1281,6 +1327,7 @@ export default function PackOpener({
   const veilRefs = useRef([]);
   const carouselDragRef = useRef({
     active: false,
+    pointerId: null,
     startX: 0,
     startAngle: 0,
     lastX: 0,
@@ -1288,17 +1335,23 @@ export default function PackOpener({
     velocity: 0,
     moved: false,
   });
+  const carouselMovedTimerRef = useRef(0);
 
   const tearStartXRef = useRef(null);
+  const tearPointerIdRef = useRef(null);
   const tearDraggedRef = useRef(false);
+  const tearDragResetTimerRef = useRef(0);
   const tearBarRef = useRef(null);
   const tearSparkRef = useRef(null);
   const heroPackRef = useRef(null);
 
   const nextCardRef = useRef(null);
+  const prevCardRef = useRef(null);
   const swipeActionsRef = useRef(null);
 
   const phaseTimerRef = useRef(0);
+  const onRevealRarityChangeRef = useRef(onRevealRarityChange);
+  onRevealRarityChangeRef.current = onRevealRarityChange;
 
   const hasSSR = drawnCards.some((c) => c.rarity === "SSR");
   const radius = isWide ? 205 : 162;
@@ -1324,8 +1377,31 @@ export default function PackOpener({
     return () => mq.removeEventListener?.("change", onChange);
   }, []);
 
+  const drawSignature = useMemo(
+    () =>
+      drawnCards
+        .map((c, i) => `${i}:${c?.id ?? ""}:${c?.rarity ?? ""}`)
+        .join("|"),
+    [drawnCards]
+  );
+  const resetKey =
+    drawKey !== null && drawKey !== undefined
+      ? `${packSize}:${drawKey}`
+      : `${packSize}:${drawSignature}`;
+
   useLayoutEffect(() => {
-    if (phaseTimerRef.current) clearTimeout(phaseTimerRef.current);
+    if (phaseTimerRef.current) {
+      clearTimeout(phaseTimerRef.current);
+      phaseTimerRef.current = 0;
+    }
+    if (carouselMovedTimerRef.current) {
+      clearTimeout(carouselMovedTimerRef.current);
+      carouselMovedTimerRef.current = 0;
+    }
+    if (tearDragResetTimerRef.current) {
+      clearTimeout(tearDragResetTimerRef.current);
+      tearDragResetTimerRef.current = 0;
+    }
     setPhase("selecting");
     setImgErrs({});
     setSelectedSlot(0);
@@ -1334,7 +1410,20 @@ export default function PackOpener({
     setJustFlippedIndex(null);
     setCardMetricsMap({});
     angleRef.current = 0;
-  }, [drawnCards, packSize]);
+    carouselDragRef.current = {
+      active: false,
+      pointerId: null,
+      startX: 0,
+      startAngle: 0,
+      lastX: 0,
+      lastTime: 0,
+      velocity: 0,
+      moved: false,
+    };
+    tearStartXRef.current = null;
+    tearPointerIdRef.current = null;
+    tearDraggedRef.current = false;
+  }, [resetKey]);
 
   useEffect(() => {
     if (!onRevealRarityChange) return;
@@ -1347,10 +1436,21 @@ export default function PackOpener({
 
   useEffect(() => {
     return () => {
-      if (phaseTimerRef.current) clearTimeout(phaseTimerRef.current);
-      if (onRevealRarityChange) onRevealRarityChange(null);
+      if (phaseTimerRef.current) {
+        clearTimeout(phaseTimerRef.current);
+        phaseTimerRef.current = 0;
+      }
+      if (carouselMovedTimerRef.current) {
+        clearTimeout(carouselMovedTimerRef.current);
+        carouselMovedTimerRef.current = 0;
+      }
+      if (tearDragResetTimerRef.current) {
+        clearTimeout(tearDragResetTimerRef.current);
+        tearDragResetTimerRef.current = 0;
+      }
+      onRevealRarityChangeRef.current?.(null);
     };
-  }, [onRevealRarityChange]);
+  }, []);
 
   const applyCarouselLayout = useCallback(
     (degOffset, animated = false) => {
@@ -1364,20 +1464,23 @@ export default function PackOpener({
           : "none";
         slotEl.style.transform = layout.transform;
         slotEl.style.opacity = "1";
+        slotEl.style.visibility = layout.visibility;
         slotEl.style.zIndex = layout.zIndex;
 
         const foilEl = foilRefs.current[i];
         if (foilEl) {
           foilEl.style.transition = animated
-            ? `transform 560ms ${RESET_EASE}`
+            ? `background-position 560ms ${RESET_EASE}`
             : "none";
-          foilEl.style.transform = layout.foilTransform;
+          foilEl.style.backgroundPosition = layout.foilBgPosition;
         }
 
         const veilEl = veilRefs.current[i];
         if (veilEl) {
-          veilEl.style.transition = animated ? "opacity 480ms ease" : "none";
-          veilEl.style.opacity = layout.veilOpacity;
+          veilEl.style.transition = animated
+            ? "background-color 480ms ease"
+            : "none";
+          veilEl.style.backgroundColor = layout.veilBackground;
         }
       }
     },
@@ -1440,9 +1543,14 @@ export default function PackOpener({
   }
 
   function handleCarouselPointerDown(e) {
-    if (phase !== "selecting") return;
+    if (phase !== "selecting" || carouselDragRef.current.active) return;
+    if (carouselMovedTimerRef.current) {
+      clearTimeout(carouselMovedTimerRef.current);
+      carouselMovedTimerRef.current = 0;
+    }
     carouselDragRef.current = {
       active: true,
+      pointerId: e.pointerId,
       startX: e.clientX,
       startAngle: angleRef.current,
       lastX: e.clientX,
@@ -1455,7 +1563,7 @@ export default function PackOpener({
   function handleCarouselPointerMove(e) {
     if (phase !== "selecting") return;
     const st = carouselDragRef.current;
-    if (!st.active) return;
+    if (!st.active || st.pointerId !== e.pointerId) return;
 
     const dx = e.clientX - st.startX;
     if (Math.abs(dx) > 8) {
@@ -1478,21 +1586,32 @@ export default function PackOpener({
     applyCarouselLayout(nextAngle, false);
   }
 
-  function handleCarouselPointerUp() {
+  function handleCarouselPointerUp(e) {
     if (phase !== "selecting") return;
     const st = carouselDragRef.current;
     if (!st.active) return;
+    if (e && st.pointerId !== null && e.pointerId !== st.pointerId) return;
     st.active = false;
+    st.pointerId = null;
     if (!st.moved) return;
 
     const momentum = st.velocity * 95;
     const targetSnap =
       Math.round((angleRef.current + momentum) / STEP_DEG) * STEP_DEG;
     snapCarouselTo(targetSnap);
+
+    if (carouselMovedTimerRef.current) {
+      clearTimeout(carouselMovedTimerRef.current);
+    }
+    carouselMovedTimerRef.current = window.setTimeout(() => {
+      carouselDragRef.current.moved = false;
+      carouselMovedTimerRef.current = 0;
+    }, 120);
   }
 
-  function handlePackSlotClick(slotIdx) {
-    if (phase !== "selecting" || carouselDragRef.current.moved) return;
+  function handlePackSlotClick(slotIdx, { fromKeyboard = false } = {}) {
+    if (phase !== "selecting") return;
+    if (!fromKeyboard && carouselDragRef.current.moved) return;
 
     const relDeg = slotIdx * STEP_DEG + angleRef.current;
     const normDeg = (((relDeg + 180) % 360) + 360) % 360 - 180;
@@ -1511,22 +1630,23 @@ export default function PackOpener({
 
       if (i === slotIdx) {
         slotEl.style.transition = `transform ${ZOOM_DURATION_MS}ms ${RESET_EASE}, opacity 300ms ease`;
-        slotEl.style.transform = `perspective(1200px) translate3d(0px, ${PACK_ZOOM_Y_PCT}%, 0) scale(${zoomScale}) rotateY(0deg)`;
+        slotEl.style.transform = `translate3d(0px, ${PACK_ZOOM_Y_PCT}%, 0) scale(${zoomScale}) rotateY(0deg)`;
         slotEl.style.opacity = "1";
+        slotEl.style.visibility = "visible";
         slotEl.style.zIndex = "150";
       } else {
         const otherRel = i * STEP_DEG + angleRef.current;
         const otherNorm = (((otherRel + 180) % 360) + 360) % 360 - 180;
         const pushDir = otherNorm >= 0 ? 1 : -1;
         slotEl.style.transition = `transform ${ZOOM_DURATION_MS}ms ${RESET_EASE}, opacity 280ms ease`;
-        slotEl.style.transform = `perspective(1200px) translate3d(${pushDir * 240}px, 18px, 0) scale(0.45) rotateY(${-pushDir * 35}deg)`;
+        slotEl.style.transform = `translate3d(${pushDir * 240}px, 18px, 0) scale(0.45) rotateY(${-pushDir * 35}deg)`;
         slotEl.style.opacity = "0";
       }
 
       const veilEl = veilRefs.current[i];
       if (veilEl && i === slotIdx) {
-        veilEl.style.transition = "opacity 320ms ease";
-        veilEl.style.opacity = "0";
+        veilEl.style.transition = "background-color 320ms ease";
+        veilEl.style.backgroundColor = "rgba(2, 6, 23, 0)";
       }
     }
 
@@ -1558,6 +1678,13 @@ export default function PackOpener({
 
   function triggerTear() {
     if (phase !== "sealed") return;
+    tearStartXRef.current = null;
+    tearPointerIdRef.current = null;
+    tearDraggedRef.current = false;
+    if (tearDragResetTimerRef.current) {
+      clearTimeout(tearDragResetTimerRef.current);
+      tearDragResetTimerRef.current = 0;
+    }
     setPhase("tearing");
     updateTearVisual(1, true);
     if (phaseTimerRef.current) clearTimeout(phaseTimerRef.current);
@@ -1572,7 +1699,12 @@ export default function PackOpener({
   }
 
   function handleTearPointerDown(e) {
-    if (phase !== "sealed") return;
+    if (phase !== "sealed" || tearPointerIdRef.current !== null) return;
+    if (tearDragResetTimerRef.current) {
+      clearTimeout(tearDragResetTimerRef.current);
+      tearDragResetTimerRef.current = 0;
+    }
+    tearPointerIdRef.current = e.pointerId;
     tearStartXRef.current = e.clientX;
     tearDraggedRef.current = false;
     try {
@@ -1584,21 +1716,38 @@ export default function PackOpener({
 
   function handleTearPointerMove(e) {
     if (phase !== "sealed" || tearStartXRef.current === null) return;
+    if (e.pointerId !== tearPointerIdRef.current) return;
     const dx = e.clientX - tearStartXRef.current;
     const dist = Math.abs(dx);
     if (dist > 6) tearDraggedRef.current = true;
     const pct = Math.min(1, dist / 95);
     updateTearVisual(pct, dx >= 0);
     if (pct >= 1) {
-      tearStartXRef.current = null;
       triggerTear();
     }
   }
 
-  function handleTearPointerUp() {
+  function handleTearPointerUp(e) {
     if (phase !== "sealed") return;
+    if (
+      e &&
+      tearPointerIdRef.current !== null &&
+      e.pointerId !== tearPointerIdRef.current
+    ) {
+      return;
+    }
     tearStartXRef.current = null;
+    tearPointerIdRef.current = null;
     updateTearVisual(0, true);
+    if (tearDraggedRef.current) {
+      if (tearDragResetTimerRef.current) {
+        clearTimeout(tearDragResetTimerRef.current);
+      }
+      tearDragResetTimerRef.current = window.setTimeout(() => {
+        tearDraggedRef.current = false;
+        tearDragResetTimerRef.current = 0;
+      }, 120);
+    }
   }
 
   function handleTopStripTap() {
@@ -1606,14 +1755,15 @@ export default function PackOpener({
     triggerTear();
   }
 
-  function handleDismissToNext() {
+  function handleDismissToNext(direction = "left") {
     if (drawnCards.length <= 1) return;
     const allOpen = drawnCards.every((_, idx) => Boolean(flippedIndices[idx]));
     if (!allOpen && !flippedIndices[activeIndex]) return;
+    const step = allOpen && direction === "right" ? -1 : 1;
     const nextIdx = allOpen
-      ? (activeIndex + 1) % drawnCards.length
+      ? (activeIndex + step + drawnCards.length) % drawnCards.length
       : activeIndex + 1;
-    if (nextIdx >= drawnCards.length) return;
+    if (!allOpen && nextIdx >= drawnCards.length) return;
     setJustFlippedIndex(null);
     setActiveIndex(nextIdx);
   }
@@ -1639,7 +1789,11 @@ export default function PackOpener({
             onPointerMove={handleCarouselPointerMove}
             onPointerUp={handleCarouselPointerUp}
             onPointerCancel={handleCarouselPointerUp}
-            style={{ touchAction: "pan-y" }}
+            style={{
+              touchAction: "pan-y",
+              perspective: "1200px",
+              transformStyle: "flat",
+            }}
             className="relative flex h-full w-full cursor-grab items-center justify-center active:cursor-grabbing"
           >
             {Array.from({ length: PACK_COUNT }).map((_, i) => {
@@ -1653,6 +1807,7 @@ export default function PackOpener({
                   style={{
                     transform: initLayout.transform,
                     opacity: 1,
+                    visibility: initLayout.visibility,
                     zIndex: initLayout.zIndex,
                   }}
                   onClick={() => handlePackSlotClick(i)}
@@ -1662,7 +1817,7 @@ export default function PackOpener({
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") {
                       e.preventDefault();
-                      handlePackSlotClick(i);
+                      handlePackSlotClick(i, { fromKeyboard: true });
                     }
                   }}
                   className="pack-carousel-slot absolute aspect-[3/4.35] w-64 cursor-pointer select-none sm:w-72"
@@ -1671,8 +1826,8 @@ export default function PackOpener({
                     imgErrs={imgErrs}
                     onAssetError={handleAssetError}
                     showSSR={isZooming && i === selectedSlot && hasSSR}
-                    initialFoilTransform={initLayout.foilTransform}
-                    initialVeilOpacity={initLayout.veilOpacity}
+                    initialFoilBgPosition={initLayout.foilBgPosition}
+                    initialVeilBackground={initLayout.veilBackground}
                     foilRef={(el) => {
                       foilRefs.current[i] = el;
                     }}
@@ -1808,8 +1963,6 @@ export default function PackOpener({
               showSSR={hasSSR}
               topStripErr={Boolean(imgErrs.topStrip)}
               onTopStripErr={() => handleAssetError("topStrip")}
-              tearRipErr={Boolean(imgErrs.tearRip)}
-              onTearRipErr={() => handleAssetError("tearRip")}
             />
           ) : null}
         </div>
@@ -1834,6 +1987,10 @@ export default function PackOpener({
         : activeIndex < drawnCards.length - 1
           ? activeIndex + 1
           : null;
+  const prevIdx =
+    allFlipped && drawnCards.length > 1
+      ? (activeIndex - 1 + drawnCards.length) % drawnCards.length
+      : null;
   const isCurrentSSR = currentCard?.rarity === "SSR";
   const isCurrentSR = currentCard?.rarity === "SR";
   const skipCurrentRevealAnim =
@@ -1858,6 +2015,7 @@ export default function PackOpener({
   const sideIndices = [];
   if (allFlipped) {
     if (nextIdx !== null) sideIndices.push(nextIdx);
+    if (prevIdx !== null && prevIdx !== nextIdx) sideIndices.push(prevIdx);
   } else {
     for (
       let idx = activeIndex + 1;
@@ -1875,7 +2033,7 @@ export default function PackOpener({
         <Sparkles className="h-3.5 w-3.5 text-amber-300" />
         {drawnCards.length > 1
           ? allFlipped
-            ? "全部翻開晒！左右撥都可切換下一張"
+            ? "全部翻開晒！左撥下一張・右撥上一張"
             : isCurrentFlipped
               ? "左右撥開，揭曉下一張小卡"
               : "點擊卡背翻開小卡"
@@ -1889,10 +2047,17 @@ export default function PackOpener({
           <>
             {sideIndices.map((idx) => {
               const rel = idx - activeIndex;
-              const offset = allFlipped
-                ? BROWSE_NEXT_REST
-                : getStackOffsets(rel, behindCount);
               const isImmediateNext = nextIdx !== null && idx === nextIdx;
+              const isImmediatePrev =
+                allFlipped &&
+                prevIdx !== null &&
+                idx === prevIdx &&
+                idx !== nextIdx;
+              const offset = allFlipped
+                ? isImmediatePrev
+                  ? BROWSE_PREV_REST
+                  : BROWSE_NEXT_REST
+                : getStackOffsets(rel, behindCount);
               const sideCard = drawnCards[idx];
               const isSideFlipped = allFlipped || Boolean(flippedIndices[idx]);
               const sideWidth = isSideFlipped
@@ -1906,12 +2071,24 @@ export default function PackOpener({
                   className="pointer-events-none absolute inset-0 flex items-center justify-center"
                 >
                   <div
-                    ref={isImmediateNext ? nextCardRef : undefined}
+                    ref={
+                      isImmediateNext
+                        ? nextCardRef
+                        : isImmediatePrev
+                          ? prevCardRef
+                          : undefined
+                    }
                     style={{
                       transform: formatOffsetTransform(offset),
                       opacity: offset.opacity,
-                      zIndex: allFlipped ? 17 : 18 - Math.abs(rel),
-                      transition: `transform ${SWIPE_DURATION_MS}ms ${RESET_EASE}, opacity 320ms ease`,
+                      zIndex: allFlipped
+                        ? isImmediatePrev
+                          ? 16
+                          : 17
+                        : 18 - Math.abs(rel),
+                      transition: allFlipped
+                        ? "none"
+                        : `transform ${SWIPE_DURATION_MS}ms ${RESET_EASE}, opacity 320ms ease`,
                       ...(sideWidth ? { width: `${sideWidth}px` } : {}),
                     }}
                     className={`relative ${sideWidth ? "" : "w-56 sm:w-64"}`}
@@ -1955,6 +2132,7 @@ export default function PackOpener({
                 isWide={isWide}
                 canGoNext={canGoNext}
                 nextCardRef={nextCardRef}
+                prevCardRef={prevCardRef}
                 nextRestOffset={nextRestOffset}
                 exitLeftOffset={exitLeftOffset}
                 exitRightOffset={exitRightOffset}
@@ -2066,15 +2244,36 @@ export default function PackOpener({
 
           {canGoNext ? (
             <div className="mt-1 flex items-center justify-center gap-2">
-              <button
-                type="button"
-                onClick={() => swipeActionsRef.current?.next?.("left")}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-pink-300/35 bg-pink-400/15 px-3.5 py-1 text-[11px] font-bold text-pink-100 transition hover:bg-pink-400/25"
-              >
-                <ArrowLeft className="h-3.5 w-3.5 text-amber-200" />
-                左右撥睇下一張
-                <ArrowRight className="h-3.5 w-3.5 text-amber-200" />
-              </button>
+              {allFlipped ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => swipeActionsRef.current?.next?.("right")}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-pink-300/35 bg-pink-400/15 px-3 py-1 text-[11px] font-bold text-pink-100 transition hover:bg-pink-400/25"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5 text-amber-200" />
+                    上一張
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => swipeActionsRef.current?.next?.("left")}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-pink-300/35 bg-pink-400/15 px-3 py-1 text-[11px] font-bold text-pink-100 transition hover:bg-pink-400/25"
+                  >
+                    下一張
+                    <ArrowRight className="h-3.5 w-3.5 text-amber-200" />
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => swipeActionsRef.current?.next?.("left")}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-pink-300/35 bg-pink-400/15 px-3.5 py-1 text-[11px] font-bold text-pink-100 transition hover:bg-pink-400/25"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5 text-amber-200" />
+                  左右撥睇下一張
+                  <ArrowRight className="h-3.5 w-3.5 text-amber-200" />
+                </button>
+              )}
             </div>
           ) : isCurrentFlipped ? (
             <span className="mt-0.5 text-[11px] text-slate-300/75">
