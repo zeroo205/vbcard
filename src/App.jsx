@@ -3,7 +3,7 @@ import {
   BookOpen,
   Check,
   CheckCircle2,
-  ExternalLink,
+  Link2,
   LogOut,
   Sparkles,
   UserCheck,
@@ -767,7 +767,7 @@ export default function App() {
                         key={idx}
                         className={`h-2.5 w-2.5 rounded-full transition-all duration-300 ${
                           filled
-                            ? "scale-105 border border-amber-200/85 bg-gradient-to-br from-amber-300 to-pink-400 shadow-[0_0_8px_rgba(251,191,36,0.55)]"
+                            ? "scale-105 border border-emerald-200/80 bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.75)]"
                             : "border border-pink-200/45 bg-transparent"
                         }`}
                       />
@@ -784,78 +784,55 @@ export default function App() {
               ) : null}
             </div>
 
-            <div className="flex flex-col gap-2 min-[380px]:flex-row min-[380px]:items-stretch">
-              <a
-                href={supertopicHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={handleOpenSupertopic}
-                className={`inline-flex min-h-[46px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-3 text-sm font-black tracking-wide transition active:scale-[0.98] ${
-                  isCheckedInUI
-                    ? "border border-white/15 bg-white/5 text-slate-300 hover:bg-white/10"
-                    : "border border-amber-200/70 bg-gradient-to-r from-amber-300 via-pink-400 to-fuchsia-400 text-slate-950 shadow-[0_0_18px_rgba(244,114,182,0.45)] hover:brightness-105"
-                }`}
-              >
-                <ExternalLink
-                  className={`h-4 w-4 shrink-0 ${
-                    isCheckedInUI ? "text-slate-300" : "text-slate-950"
-                  }`}
-                />
-                前往超話
-              </a>
-
-              <button
-                type="button"
-                role="checkbox"
-                aria-checked={isCheckedInUI}
-                disabled={isCheckedInDone}
-                onClick={handleConfirmCheckin}
-                className={`inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl border px-4 py-3 text-sm font-bold tracking-wide transition-all duration-200 active:scale-[0.98] ${
-                  isCheckedInDone
-                    ? "cursor-default border-emerald-400/55 bg-emerald-500/20 text-emerald-100"
-                    : isCheckedInUI
-                      ? "cursor-default border-emerald-400/60 bg-emerald-500/20 text-emerald-100"
-                      : pulseConfirm
-                        ? "animate-pulse cursor-pointer border-amber-300 bg-white/15 text-white ring-2 ring-amber-300/80 shadow-[0_0_16px_rgba(251,191,36,0.45)]"
-                        : "cursor-pointer border-white/35 bg-white/10 text-white hover:border-pink-300/75 hover:bg-white/15"
-                }`}
-              >
-                <span
-                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-all duration-200 ${
-                    isCheckedInUI
-                      ? "scale-105 border-emerald-300 bg-emerald-400 text-slate-950"
-                      : "scale-100 border-white/60 bg-transparent text-transparent"
-                  }`}
-                >
-                  <Check
-                    className={`h-3.5 w-3.5 stroke-[3] transition-transform duration-200 ${
-                      isCheckedInUI ? "scale-100" : "scale-0"
-                    }`}
-                  />
-                </span>
-                我今日已簽到
-              </button>
-            </div>
-
             {isCheckedInDone ? (
               <button
                 type="button"
                 disabled
-                className="mt-2.5 flex w-full cursor-not-allowed items-center justify-center gap-1.5 rounded-xl border border-emerald-400/25 bg-emerald-500/15 py-2.5 text-sm font-bold text-emerald-200"
+                className="flex w-full cursor-not-allowed items-center justify-center gap-1.5 rounded-xl border border-emerald-400/25 bg-emerald-500/15 py-3 text-sm font-bold text-emerald-200"
               >
                 <CheckCircle2 className="h-4 w-4 text-emerald-300" />
                 今日已完成簽到抽卡
               </button>
-            ) : confirmedCheckin ? (
+            ) : !confirmedCheckin ? (
+              <div className="flex flex-row flex-nowrap items-center gap-2">
+                <a
+                  href={supertopicHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={handleOpenSupertopic}
+                  className="inline-flex min-h-[46px] min-w-0 flex-[1_1_0%] items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-amber-200/70 bg-gradient-to-r from-amber-300 via-pink-400 to-fuchsia-400 px-2 py-3 text-xs font-black tracking-wide text-slate-950 shadow-[0_0_18px_rgba(244,114,182,0.45)] transition hover:brightness-105 active:scale-[0.98] sm:gap-1.5 sm:px-3 sm:text-sm"
+                >
+                  <Link2 className="h-3.5 w-3.5 shrink-0 text-slate-950 sm:h-4 sm:w-4" />
+                  去超話
+                </a>
+
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={false}
+                  onClick={handleConfirmCheckin}
+                  className={`inline-flex min-h-[46px] min-w-0 flex-[2_1_0%] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-2 py-3 text-xs font-bold tracking-wide transition-all duration-200 active:scale-[0.98] sm:gap-2 sm:px-3 sm:text-sm ${
+                    pulseConfirm
+                      ? "animate-pulse border-amber-300 bg-white/15 text-white ring-2 ring-amber-300/80 shadow-[0_0_16px_rgba(251,191,36,0.45)]"
+                      : "border-white/35 bg-white/10 text-white hover:border-pink-300/75 hover:bg-white/15"
+                  }`}
+                >
+                  <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-md border border-white/60 bg-transparent text-transparent transition-all duration-200 sm:h-5 sm:w-5">
+                    <Check className="h-3 w-3 scale-0 stroke-[3] transition-transform duration-200 sm:h-3.5 sm:w-3.5" />
+                  </span>
+                  我今天已簽到
+                </button>
+              </div>
+            ) : (
               <button
                 type="button"
                 onClick={handleDraw}
                 disabled={loading}
-                className="mt-2.5 w-full cursor-pointer rounded-xl bg-gradient-to-r from-amber-300 via-pink-400 to-fuchsia-500 py-3 text-sm font-black tracking-wider text-slate-950 shadow-[0_4px_0_#831843,0_10px_24px_rgba(244,114,182,0.4)] transition hover:brightness-105 active:translate-y-[2px] active:shadow-[0_2px_0_#831843] disabled:cursor-not-allowed disabled:opacity-50"
+                className="w-full cursor-pointer rounded-xl bg-gradient-to-r from-amber-300 via-pink-400 to-fuchsia-500 py-3 text-sm font-black tracking-wider text-slate-950 shadow-[0_4px_0_#831843,0_10px_24px_rgba(244,114,182,0.4)] transition hover:brightness-105 active:translate-y-[2px] active:shadow-[0_2px_0_#831843] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {loading ? "✨ 正在召喚卡包..." : "✨ 立即抽卡"}
               </button>
-            ) : null}
+            )}
 
             {/* Dev 測試模式專用：卡包張數 + 指定 Level 預覽測試掣 */}
             {isDevTester ? (
