@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   BookOpen,
+  Check,
   CheckCircle2,
-  Link2,
+  ExternalLink,
   LogOut,
   Sparkles,
   UserCheck,
@@ -14,6 +15,52 @@ import CardLightbox from "./components/CardLightbox.jsx";
 import { audioManager } from "./utils/audioManager.js";
 
 const STORAGE_KEY = "vbcard_auth";
+const CHECKIN_META_KEY = "vbcard_checkin_meta";
+const TOTAL_STREAK_DOTS = 7;
+
+function getLocalDateStr(date = new Date()) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function getYesterdayDateStr() {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  return getLocalDateStr(d);
+}
+
+function getLocalTimeStr(date = new Date()) {
+  const h = String(date.getHours()).padStart(2, "0");
+  const m = String(date.getMinutes()).padStart(2, "0");
+  return `${h}:${m}`;
+}
+
+function readCheckinMeta() {
+  try {
+    const raw = localStorage.getItem(CHECKIN_META_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeCheckinMeta(meta) {
+  try {
+    localStorage.setItem(CHECKIN_META_KEY, JSON.stringify(meta));
+  } catch {
+    // 忽略儲存空間限制或無痕模式錯誤
+  }
+}
+
+function extractSupertopicContainerId(url) {
+  if (typeof url !== "string") return "";
+  const match = url.match(/100808[a-zA-Z0-9]+/);
+  return match ? match[0] : "";
+}
 
 const STAR_PARTICLES = [
   { top: "8%", left: "12%", size: "h-1.5 w-1.5", dur: "3.2s", delay: "0s" },
@@ -104,6 +151,10 @@ export default function App() {
 
   const [tab, setTab] = useState("draw"); // "draw" | "album"
   const [confirmedCheckin, setConfirmedCheckin] = useState(false);
+  const [checkinMeta, setCheckinMeta] = useState(() => readCheckinMeta());
+  const [pulseConfirm, setPulseConfirm] = useState(false);
+  const iosFallbackCleanupRef = useRef(null);
+  const pulseTimerRef = useRef(null);
   const [packResult, setPackResult] = useState(null); // { packSize, drawnCards, newFlags, key }
   const [revealRarity, setRevealRarity] = useState(null);
   const [lightboxCard, setLightboxCard] = useState(null);
@@ -114,6 +165,8 @@ export default function App() {
   const [errorMsg, setErrorMsg] = useState("");
 
   const isDevTester = Boolean(userState?.isDev);
+  const isCheckedInDone = Boolean(userState?.checkedInToday && !isDevTester);
+  const isCheckedInUI = isCheckedInDone || confirmedCheckin;
 
   async function performAuth(weibo_id, pin_code) {
     const res = await fetch("/api/auth", {
@@ -210,6 +263,168 @@ export default function App() {
     e.preventDefault();
     audioManager.playLogin();
     await loginWithCredentials(weiboIdInput.trim(), pinInput.trim());
+  }
+
+  useEffect(() => {
+    return () => {
+      if (typeof iosFallbackCleanupRef.current === "function") {
+        iosFallbackCleanupRef.current();
+      }
+      if (pulseTimerRef.current) {
+        clearTimeout(pulseTimerRef.current);
+      }
+    };
+  }, []);
+
+  // 返嚟呼應：若今日未簽到且點擊過「前往超話」並離開超過 3 秒，輕柔高亮右側剔號框
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.hidden || isCheckedInUI) return;
+      const latest = readCheckinMeta();
+      const today = getLocalDateStr();
+      const clickedAt = Number(latest.lastOutboundAt) || 0;
+      if (
+        latest.lastOutboundDate === today &&
+        clickedAt > 0 &&
+        Date.now() - clickedAt > 3000
+      ) {
+        setPulseConfirm(true);
+        if (pulseTimerRef.current) {
+          clearTimeout(pulseTimerRef.current);
+        }
+        pulseTimerRef.current = setTimeout(() => {
+          setPulseConfirm(false);
+          pulseTimerRef.current = null;
+        }, 2600);
+      }
+    };
+
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [isCheckedInUI]);
+
+  function handleConfirmCheckin() {
+    if (isCheckedInDone || confirmedCheckin) return;
+    audioManager.playCheckin();
+
+    const today = getLocalDateStr();
+    const yesterday = getYesterdayDateStr();
+    const nowTime = getLocalTimeStr();
+    const prev = readCheckinMeta();
+
+    let nextStreak = 1;
+    if (prev.lastDate === today) {
+      nextStreak = Math.max(Number(prev.streak) || 1, 1);
+    } else if (prev.lastDate === yesterday) {
+      nextStreak = (Number(prev.streak) || 0) + 1;
+    }
+
+    const nextMeta = {
+      ...prev,
+      lastDate: today,
+      streak: nextStreak,
+      checkinTime:
+        prev.lastDate === today && prev.checkinTime ? prev.checkinTime : nowTime,
+    };
+    writeCheckinMeta(nextMeta);
+    setCheckinMeta(nextMeta);
+    setPulseConfirm(false);
+    setConfirmedCheckin(true);
+  }
+
+  function handleOpenSupertopic(e) {
+    const today = getLocalDateStr();
+    const now = Date.now();
+    const prev = readCheckinMeta();
+    const nextMeta = {
+      ...prev,
+      lastOutboundDate: today,
+      lastOutboundAt: now,
+    };
+    // 必須先將今日日期與時間戳寫入 localStorage，再執行跳轉
+    writeCheckinMeta(nextMeta);
+    setCheckinMeta(nextMeta);
+
+    const originalUrl = GACHA_CONFIG.supertopicUrl || "";
+    const containerId = extractSupertopicContainerId(originalUrl);
+    const webUrl = containerId
+      ? `https://m.weibo.cn/p/index?containerid=${encodeURIComponent(containerId)}`
+      : originalUrl;
+
+    const ua = typeof navigator !== "undefined" ? navigator.userAgent || "" : "";
+    const isAndroid = /Android/i.test(ua);
+    const isIOS = /iPhone|iPad|iPod/i.test(ua);
+    const isMobile = isAndroid || isIOS;
+    const isInApp = /MicroMessenger|QQ\/|Instagram|FBAN|FBAV|Line/i.test(ua);
+
+    // 桌面瀏覽器：不攔截，直接開啟原本超話連結新分頁
+    if (!isMobile) {
+      return;
+    }
+
+    e.preventDefault();
+
+    // 手機內建瀏覽器：直接轉往網頁版後備連結
+    if (isInApp) {
+      window.location.href = webUrl;
+      return;
+    }
+
+    // 無法抽出 containerid 時照開原本 URL
+    if (!containerId) {
+      window.location.href = originalUrl;
+      return;
+    }
+
+    // Android 一般瀏覽器：使用 Intent 跳轉微博 App
+    if (isAndroid) {
+      const intentUrl = `intent://pageinfo?containerid=${encodeURIComponent(
+        containerId
+      )}#Intent;scheme=sinaweibo;package=com.sina.weibo;S.browser_fallback_url=${encodeURIComponent(
+        webUrl
+      )};end`;
+      window.location.href = intentUrl;
+      return;
+    }
+
+    // iOS 一般瀏覽器：嘗試喚起微博 App，1800ms 內未離開則轉往後備網頁
+    if (typeof iosFallbackCleanupRef.current === "function") {
+      iosFallbackCleanupRef.current();
+    }
+
+    let finished = false;
+    const cleanup = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timerId);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("pagehide", cleanup);
+      if (iosFallbackCleanupRef.current === cleanup) {
+        iosFallbackCleanupRef.current = null;
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        cleanup();
+      }
+    };
+
+    const timerId = setTimeout(() => {
+      if (finished) return;
+      cleanup();
+      window.location.href = webUrl;
+    }, 1800);
+
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("pagehide", cleanup);
+    iosFallbackCleanupRef.current = cleanup;
+
+    window.location.href = `sinaweibo://pageinfo?containerid=${encodeURIComponent(
+      containerId
+    )}`;
   }
 
   function handleLogout() {
@@ -350,6 +565,29 @@ export default function App() {
     totalUniqueCards > 0
       ? Math.round((collectedUniqueCount / totalUniqueCards) * 100)
       : 0;
+
+  const todayStr = getLocalDateStr();
+  const yesterdayStr = getYesterdayDateStr();
+  const savedStreak = Math.max(0, Number(checkinMeta.streak) || 0);
+  const displayStreak =
+    checkinMeta.lastDate === todayStr || checkinMeta.lastDate === yesterdayStr
+      ? savedStreak
+      : 0;
+  const filledDotsCount = Math.min(displayStreak, TOTAL_STREAK_DOTS);
+  const todayCheckinTime =
+    checkinMeta.lastDate === todayStr ? checkinMeta.checkinTime || "" : "";
+
+  const originalSupertopicUrl = GACHA_CONFIG.supertopicUrl || "";
+  const supertopicContainerId = extractSupertopicContainerId(originalSupertopicUrl);
+  const supertopicFallbackUrl = supertopicContainerId
+    ? `https://m.weibo.cn/p/index?containerid=${encodeURIComponent(
+        supertopicContainerId
+      )}`
+    : originalSupertopicUrl;
+  const isMobileUa =
+    typeof navigator !== "undefined" &&
+    /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
+  const supertopicHref = isMobileUa ? supertopicFallbackUrl : originalSupertopicUrl;
 
   if (initializing) {
     return (
@@ -508,52 +746,116 @@ export default function App() {
 
       {tab === "draw" ? (
         <main className="flex flex-1 flex-col items-center">
-          {/* 動態主按鈕區：
-              1. 未簽到：左「確認簽到」＋ 右「去超話」
-              2. 已簽到未抽卡：全寬「立即抽卡」
-              3. 今日已完成：全寬「今日已完成簽到抽卡」 */}
+          {/* 動態打卡與主按鈕區：
+              - 連續簽到天數 + 7 粒圓點（位於 ID 列與按鈕列之間）
+              - 左「前往超話」（第一步）＋ 右「我今日已簽到」（第二步）
+              - 窄螢幕自動堆疊，前往超話在上、我今日已簽到在下 */}
           <div className="w-full rounded-2xl border border-white/15 bg-white/[0.07] p-3 shadow-[0_12px_32px_rgba(0,0,0,0.4)] backdrop-blur-2xl">
-            {userState.checkedInToday && !isDevTester ? (
+            <div className="mb-2.5 flex items-center justify-between gap-2 px-0.5">
+              <div className="flex items-center gap-2">
+                <span className="whitespace-nowrap text-xs font-bold text-slate-100">
+                  連續 {displayStreak} 天
+                </span>
+                <div
+                  className="flex items-center gap-1.5"
+                  aria-label={`連續簽到 ${displayStreak} 天`}
+                >
+                  {Array.from({ length: TOTAL_STREAK_DOTS }).map((_, idx) => {
+                    const filled = idx < filledDotsCount;
+                    return (
+                      <span
+                        key={idx}
+                        className={`h-2.5 w-2.5 rounded-full transition-all duration-300 ${
+                          filled
+                            ? "scale-105 border border-amber-200/85 bg-gradient-to-br from-amber-300 to-pink-400 shadow-[0_0_8px_rgba(251,191,36,0.55)]"
+                            : "border border-pink-200/45 bg-transparent"
+                        }`}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+              {isCheckedInUI ? (
+                <span className="whitespace-nowrap text-[11px] font-medium text-emerald-200/90">
+                  {todayCheckinTime
+                    ? `今日 ${todayCheckinTime} 已簽到`
+                    : "今日已簽到"}
+                </span>
+              ) : null}
+            </div>
+
+            <div className="flex flex-col gap-2 min-[380px]:flex-row min-[380px]:items-stretch">
+              <a
+                href={supertopicHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={handleOpenSupertopic}
+                className={`inline-flex min-h-[46px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-3 text-sm font-black tracking-wide transition active:scale-[0.98] ${
+                  isCheckedInUI
+                    ? "border border-white/15 bg-white/5 text-slate-300 hover:bg-white/10"
+                    : "border border-amber-200/70 bg-gradient-to-r from-amber-300 via-pink-400 to-fuchsia-400 text-slate-950 shadow-[0_0_18px_rgba(244,114,182,0.45)] hover:brightness-105"
+                }`}
+              >
+                <ExternalLink
+                  className={`h-4 w-4 shrink-0 ${
+                    isCheckedInUI ? "text-slate-300" : "text-slate-950"
+                  }`}
+                />
+                前往超話
+              </a>
+
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={isCheckedInUI}
+                disabled={isCheckedInDone}
+                onClick={handleConfirmCheckin}
+                className={`inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl border px-4 py-3 text-sm font-bold tracking-wide transition-all duration-200 active:scale-[0.98] ${
+                  isCheckedInDone
+                    ? "cursor-default border-emerald-400/55 bg-emerald-500/20 text-emerald-100"
+                    : isCheckedInUI
+                      ? "cursor-default border-emerald-400/60 bg-emerald-500/20 text-emerald-100"
+                      : pulseConfirm
+                        ? "animate-pulse cursor-pointer border-amber-300 bg-white/15 text-white ring-2 ring-amber-300/80 shadow-[0_0_16px_rgba(251,191,36,0.45)]"
+                        : "cursor-pointer border-white/35 bg-white/10 text-white hover:border-pink-300/75 hover:bg-white/15"
+                }`}
+              >
+                <span
+                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-all duration-200 ${
+                    isCheckedInUI
+                      ? "scale-105 border-emerald-300 bg-emerald-400 text-slate-950"
+                      : "scale-100 border-white/60 bg-transparent text-transparent"
+                  }`}
+                >
+                  <Check
+                    className={`h-3.5 w-3.5 stroke-[3] transition-transform duration-200 ${
+                      isCheckedInUI ? "scale-100" : "scale-0"
+                    }`}
+                  />
+                </span>
+                我今日已簽到
+              </button>
+            </div>
+
+            {isCheckedInDone ? (
               <button
                 type="button"
                 disabled
-                className="flex w-full cursor-not-allowed items-center justify-center gap-1.5 rounded-xl border border-emerald-400/25 bg-emerald-500/15 py-3 text-sm font-bold text-emerald-200"
+                className="mt-2.5 flex w-full cursor-not-allowed items-center justify-center gap-1.5 rounded-xl border border-emerald-400/25 bg-emerald-500/15 py-2.5 text-sm font-bold text-emerald-200"
               >
                 <CheckCircle2 className="h-4 w-4 text-emerald-300" />
                 今日已完成簽到抽卡
               </button>
-            ) : !confirmedCheckin ? (
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    audioManager.playCheckin();
-                    setConfirmedCheckin(true);
-                  }}
-                  className="flex-1 cursor-pointer rounded-xl border border-pink-300/45 bg-gradient-to-r from-pink-500/25 to-violet-500/25 py-3 text-sm font-black tracking-wider text-pink-100 shadow-inner transition hover:border-pink-300/75 hover:from-pink-500/35 hover:to-violet-500/35 active:scale-[0.98]"
-                >
-                  確認簽到
-                </button>
-                <a
-                  href={GACHA_CONFIG.supertopicUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-pink-300/35 bg-pink-500/15 px-4 py-3 text-sm font-bold text-pink-100 transition hover:bg-pink-500/25 active:scale-[0.98]"
-                >
-                  <Link2 className="h-4 w-4 text-pink-300" />
-                  去超話
-                </a>
-              </div>
-            ) : (
+            ) : confirmedCheckin ? (
               <button
                 type="button"
                 onClick={handleDraw}
                 disabled={loading}
-                className="w-full cursor-pointer rounded-xl bg-gradient-to-r from-amber-300 via-pink-400 to-fuchsia-500 py-3 text-sm font-black tracking-wider text-slate-950 shadow-[0_4px_0_#831843,0_10px_24px_rgba(244,114,182,0.4)] transition hover:brightness-105 active:translate-y-[2px] active:shadow-[0_2px_0_#831843] disabled:cursor-not-allowed disabled:opacity-50"
+                className="mt-2.5 w-full cursor-pointer rounded-xl bg-gradient-to-r from-amber-300 via-pink-400 to-fuchsia-500 py-3 text-sm font-black tracking-wider text-slate-950 shadow-[0_4px_0_#831843,0_10px_24px_rgba(244,114,182,0.4)] transition hover:brightness-105 active:translate-y-[2px] active:shadow-[0_2px_0_#831843] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {loading ? "✨ 正在召喚卡包..." : "✨ 立即抽卡"}
               </button>
-            )}
+            ) : null}
 
             {/* Dev 測試模式專用：卡包張數 + 指定 Level 預覽測試掣 */}
             {isDevTester ? (
