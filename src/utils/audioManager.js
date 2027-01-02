@@ -255,7 +255,16 @@ class AudioManager {
     if (this.assetsChecked) return;
     this.assetsChecked = true;
     this.checkCustomBgm();
-    const sfxKeys = ["packSelect", "packTear", "cardFlip", "cardSwipe", "ssrReveal"];
+    const sfxKeys = [
+      "login",
+      "checkin",
+      "draw",
+      "packSelect",
+      "packTear",
+      "cardFlip",
+      "cardSwipe",
+      "ssrReveal",
+    ];
     for (const key of sfxKeys) {
       this.loadAudioBuffer(key);
     }
@@ -457,6 +466,66 @@ class AudioManager {
     const now = ctx.currentTime;
 
     switch (key) {
+      case "login": {
+        // 點擊登入：溫柔迎接嘅上揚雙音
+        const notes = [523.25, 783.99];
+        notes.forEach((freq, i) => {
+          const t = now + i * 0.08;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(0.0001, t);
+          gain.gain.linearRampToValueAtTime(0.24 * volume, t + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.34);
+          osc.connect(gain);
+          gain.connect(this.sfxGain);
+          osc.start(t);
+          osc.stop(t + 0.36);
+        });
+        break;
+      }
+
+      case "checkin": {
+        // 點擊確認簽到：輕快完成叮聲
+        const notes = [659.25, 987.77];
+        notes.forEach((freq, i) => {
+          const t = now + i * 0.06;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(0.0001, t);
+          gain.gain.linearRampToValueAtTime(0.22 * volume, t + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+          osc.connect(gain);
+          gain.connect(this.sfxGain);
+          osc.start(t);
+          osc.stop(t + 0.3);
+        });
+        break;
+      }
+
+      case "draw": {
+        // 點擊立即抽卡：召喚卡包嘅輕巧星光上揚音
+        const notes = [587.33, 739.99, 880.0, 1174.66];
+        notes.forEach((freq, i) => {
+          const t = now + i * 0.045;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(0.0001, t);
+          gain.gain.linearRampToValueAtTime(0.18 * volume, t + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+          osc.connect(gain);
+          gain.connect(this.sfxGain);
+          osc.start(t);
+          osc.stop(t + 0.32);
+        });
+        break;
+      }
+
       case "packSelect": {
         // 選中卡包：清脆嘅雙音亮鈴
         const osc1 = ctx.createOscillator();
@@ -650,6 +719,18 @@ class AudioManager {
   }
 
   // 對外語意化 API
+  playLogin() {
+    this.playSfx("login");
+  }
+
+  playCheckin() {
+    this.playSfx("checkin");
+  }
+
+  playDraw() {
+    this.playSfx("draw");
+  }
+
   playPackSelect() {
     this.playSfx("packSelect");
   }

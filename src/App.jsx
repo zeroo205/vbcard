@@ -11,6 +11,7 @@ import { GACHA_CONFIG } from "./config/gachaConfig.js";
 import CardFrame from "./components/CardFrame.jsx";
 import PackOpener from "./components/PackOpener.jsx";
 import CardLightbox from "./components/CardLightbox.jsx";
+import { audioManager } from "./utils/audioManager.js";
 
 const STORAGE_KEY = "vbcard_auth";
 
@@ -207,6 +208,7 @@ export default function App() {
 
   async function handleLogin(e) {
     e.preventDefault();
+    audioManager.playLogin();
     await loginWithCredentials(weiboIdInput.trim(), pinInput.trim());
   }
 
@@ -228,6 +230,7 @@ export default function App() {
     setErrorMsg("");
     setLoading(true);
     setPackResult(null);
+    audioManager.playDraw();
 
     try {
       const payload = {
@@ -523,7 +526,10 @@ export default function App() {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setConfirmedCheckin(true)}
+                  onClick={() => {
+                    audioManager.playCheckin();
+                    setConfirmedCheckin(true);
+                  }}
                   className="flex-1 cursor-pointer rounded-xl border border-pink-300/45 bg-gradient-to-r from-pink-500/25 to-violet-500/25 py-3 text-sm font-black tracking-wider text-pink-100 shadow-inner transition hover:border-pink-300/75 hover:from-pink-500/35 hover:to-violet-500/35 active:scale-[0.98]"
                 >
                   確認簽到

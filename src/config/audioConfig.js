@@ -13,8 +13,8 @@ export const AUDIO_STORAGE_KEY = "vbcard_sound_enabled";
 export const AUDIO_CONFIG = {
   // 預設音量（0.0 ~ 1.0）
   volumes: {
-    bgm: 0.18, // 墊底 BGM，保持細聲
-    sfx: 0.8, // 一般互動音效
+    bgm: 0.28, // 墊底 BGM（微調大聲啲）
+    sfx: 0.55, // 一般互動音效（微調細聲啲）
     ssr: 0.9, // 抽出 SSR 驚喜音效
   },
 
@@ -32,6 +32,9 @@ export const AUDIO_CONFIG = {
   // 自訂音檔路徑（對應 public/assets/audio/）
   files: {
     bgm: "/assets/audio/bgm.mp3",
+    login: "/assets/audio/login.mp3",
+    checkin: "/assets/audio/checkin.mp3",
+    draw: "/assets/audio/draw.mp3",
     packSelect: "/assets/audio/pack-select.mp3",
     packTear: "/assets/audio/pack-tear.mp3",
     cardFlip: "/assets/audio/card-flip.mp3",
