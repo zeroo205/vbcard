@@ -6,7 +6,6 @@ import {
   Link2,
   LogOut,
   Sparkles,
-  UserCheck,
 } from "lucide-react";
 import { GACHA_CONFIG } from "./config/gachaConfig.js";
 import CardFrame from "./components/CardFrame.jsx";
@@ -26,8 +25,8 @@ function getLocalDateStr(date = new Date()) {
 }
 
 function getYesterdayDateStr() {
-  const d = new Date();
-  d.setDate(d.getDate() - 1);
+  const now = new Date();
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
   return getLocalDateStr(d);
 }
 
@@ -37,9 +36,16 @@ function getLocalTimeStr(date = new Date()) {
   return `${h}:${m}`;
 }
 
-function readCheckinMeta() {
+function getCheckinMetaKey(weiboId) {
+  const safeId = typeof weiboId === "string" ? weiboId.trim() : "";
+  return safeId ? `${CHECKIN_META_KEY}_${encodeURIComponent(safeId)}` : "";
+}
+
+function readCheckinMeta(weiboId) {
+  const key = getCheckinMetaKey(weiboId);
+  if (!key) return {};
   try {
-    const raw = localStorage.getItem(CHECKIN_META_KEY);
+    const raw = localStorage.getItem(key);
     if (!raw) return {};
     const parsed = JSON.parse(raw);
     return parsed && typeof parsed === "object" ? parsed : {};
@@ -48,9 +54,11 @@ function readCheckinMeta() {
   }
 }
 
-function writeCheckinMeta(meta) {
+function writeCheckinMeta(weiboId, meta) {
+  const key = getCheckinMetaKey(weiboId);
+  if (!key) return;
   try {
-    localStorage.setItem(CHECKIN_META_KEY, JSON.stringify(meta));
+    localStorage.setItem(key, JSON.stringify(meta));
   } catch {
     // 忽略儲存空間限制或無痕模式錯誤
   }
@@ -151,7 +159,7 @@ export default function App() {
 
   const [tab, setTab] = useState("draw"); // "draw" | "album"
   const [confirmedCheckin, setConfirmedCheckin] = useState(false);
-  const [checkinMeta, setCheckinMeta] = useState(() => readCheckinMeta());
+  const [checkinMeta, setCheckinMeta] = useState({});
   const [pulseConfirm, setPulseConfirm] = useState(false);
   const iosFallbackCleanupRef = useRef(null);
   const pulseTimerRef = useRef(null);
@@ -164,9 +172,15 @@ export default function App() {
   const [initializing, setInitializing] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
 
+  const activeWeiboId = userState?.weibo_id || auth?.weibo_id || "";
   const isDevTester = Boolean(userState?.isDev);
   const isCheckedInDone = Boolean(userState?.checkedInToday && !isDevTester);
   const isCheckedInUI = isCheckedInDone || confirmedCheckin;
+
+  useEffect(() => {
+    setCheckinMeta(activeWeiboId ? readCheckinMeta(activeWeiboId) : {});
+    setPulseConfirm(false);
+  }, [activeWeiboId]);
 
   async function performAuth(weibo_id, pin_code) {
     const res = await fetch("/api/auth", {
@@ -249,6 +263,7 @@ export default function App() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(credentials));
       setAuth(credentials);
       setUserState(data.user);
+      setConfirmedCheckin(false);
       setTab("draw");
       // Dev 測試每次登入都由空白集卡本開始，方便睇未抽到卡嘅鎖定效果
       setCardsMap(data.user?.isDev ? {} : data.cards || {});
@@ -279,8 +294,8 @@ export default function App() {
   // 返嚟呼應：若今日未簽到且點擊過「前往超話」並離開超過 3 秒，輕柔高亮右側剔號框
   useEffect(() => {
     const onVisibilityChange = () => {
-      if (document.hidden || isCheckedInUI) return;
-      const latest = readCheckinMeta();
+      if (document.hidden || isCheckedInUI || !activeWeiboId) return;
+      const latest = readCheckinMeta(activeWeiboId);
       const today = getLocalDateStr();
       const clickedAt = Number(latest.lastOutboundAt) || 0;
       if (
@@ -303,22 +318,29 @@ export default function App() {
     return () => {
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [isCheckedInUI]);
+  }, [isCheckedInUI, activeWeiboId]);
 
   function handleConfirmCheckin() {
-    if (isCheckedInDone || confirmedCheckin) return;
+    if (isCheckedInDone || confirmedCheckin || !activeWeiboId) return;
     audioManager.playCheckin();
 
     const today = getLocalDateStr();
     const yesterday = getYesterdayDateStr();
     const nowTime = getLocalTimeStr();
-    const prev = readCheckinMeta();
+    const prev = readCheckinMeta(activeWeiboId);
+    const prevLastDate =
+      typeof prev.lastDate === "string" ? prev.lastDate.trim() : "";
+    const rawPrevStreak = Number(prev.streak);
+    const prevStreak =
+      Number.isFinite(rawPrevStreak) && rawPrevStreak > 0
+        ? Math.floor(rawPrevStreak)
+        : 0;
 
     let nextStreak = 1;
-    if (prev.lastDate === today) {
-      nextStreak = Math.max(Number(prev.streak) || 1, 1);
-    } else if (prev.lastDate === yesterday) {
-      nextStreak = (Number(prev.streak) || 0) + 1;
+    if (prevLastDate === today) {
+      nextStreak = Math.max(prevStreak, 1);
+    } else if (prevLastDate === yesterday) {
+      nextStreak = prevStreak + 1;
     }
 
     const nextMeta = {
@@ -326,26 +348,28 @@ export default function App() {
       lastDate: today,
       streak: nextStreak,
       checkinTime:
-        prev.lastDate === today && prev.checkinTime ? prev.checkinTime : nowTime,
+        prevLastDate === today && prev.checkinTime ? prev.checkinTime : nowTime,
     };
-    writeCheckinMeta(nextMeta);
+    writeCheckinMeta(activeWeiboId, nextMeta);
     setCheckinMeta(nextMeta);
     setPulseConfirm(false);
     setConfirmedCheckin(true);
   }
 
   function handleOpenSupertopic(e) {
-    const today = getLocalDateStr();
-    const now = Date.now();
-    const prev = readCheckinMeta();
-    const nextMeta = {
-      ...prev,
-      lastOutboundDate: today,
-      lastOutboundAt: now,
-    };
-    // 必須先將今日日期與時間戳寫入 localStorage，再執行跳轉
-    writeCheckinMeta(nextMeta);
-    setCheckinMeta(nextMeta);
+    if (activeWeiboId) {
+      const today = getLocalDateStr();
+      const now = Date.now();
+      const prev = readCheckinMeta(activeWeiboId);
+      const nextMeta = {
+        ...prev,
+        lastOutboundDate: today,
+        lastOutboundAt: now,
+      };
+      // 必須先將今日日期與時間戳寫入 localStorage，再執行跳轉
+      writeCheckinMeta(activeWeiboId, nextMeta);
+      setCheckinMeta(nextMeta);
+    }
 
     const originalUrl = GACHA_CONFIG.supertopicUrl || "";
     const containerId = extractSupertopicContainerId(originalUrl);
@@ -435,6 +459,8 @@ export default function App() {
     setPackResult(null);
     setLightboxCard(null);
     setConfirmedCheckin(false);
+    setCheckinMeta({});
+    setPulseConfirm(false);
     setErrorMsg("");
   }
 
@@ -568,14 +594,18 @@ export default function App() {
 
   const todayStr = getLocalDateStr();
   const yesterdayStr = getYesterdayDateStr();
-  const savedStreak = Math.max(0, Number(checkinMeta.streak) || 0);
-  const displayStreak =
-    checkinMeta.lastDate === todayStr || checkinMeta.lastDate === yesterdayStr
-      ? savedStreak
+  const rawSavedStreak = Number(checkinMeta.streak);
+  const savedStreak =
+    Number.isFinite(rawSavedStreak) && rawSavedStreak > 0
+      ? Math.floor(rawSavedStreak)
       : 0;
+  const lastDateStr =
+    typeof checkinMeta.lastDate === "string" ? checkinMeta.lastDate.trim() : "";
+  const displayStreak =
+    lastDateStr === todayStr || lastDateStr === yesterdayStr ? savedStreak : 0;
   const filledDotsCount = Math.min(displayStreak, TOTAL_STREAK_DOTS);
   const todayCheckinTime =
-    checkinMeta.lastDate === todayStr ? checkinMeta.checkinTime || "" : "";
+    lastDateStr === todayStr ? checkinMeta.checkinTime || "" : "";
 
   const originalSupertopicUrl = GACHA_CONFIG.supertopicUrl || "";
   const supertopicContainerId = extractSupertopicContainerId(originalSupertopicUrl);
@@ -683,25 +713,15 @@ export default function App() {
 
       {/* Glassmorphism Top Bar：抽卡與集卡本圖示移至登出掣左邊 */}
       <header className="mb-3.5 flex items-center justify-between gap-2 rounded-2xl border border-white/15 bg-white/[0.07] px-3 py-2 shadow-[0_8px_28px_rgba(0,0,0,0.35)] backdrop-blur-xl">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-pink-300/30 bg-gradient-to-br from-pink-400/25 to-amber-300/25 text-amber-200 shadow-inner">
-            <UserCheck className="h-4 w-4" />
+        <div className="flex min-w-0 items-center gap-1.5">
+          <div className="truncate text-sm font-bold text-white">
+            {userState.weibo_id}
           </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <span className="text-[10px] font-medium tracking-wider text-pink-200/75 uppercase">
-                Weibo ID
-              </span>
-              {isDevTester ? (
-                <span className="rounded bg-amber-400/20 px-1.5 py-0 text-[9px] font-bold text-amber-200">
-                  DEV
-                </span>
-              ) : null}
-            </div>
-            <div className="truncate text-sm font-bold text-white">
-              {userState.weibo_id}
-            </div>
-          </div>
+          {isDevTester ? (
+            <span className="shrink-0 rounded bg-amber-400/20 px-1.5 py-0 text-[9px] font-bold text-amber-200">
+              DEV
+            </span>
+          ) : null}
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
