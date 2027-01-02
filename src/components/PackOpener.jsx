@@ -20,6 +20,7 @@ import {
   PACK_LAYER_ASSETS,
 } from "../config/cardAssets.js";
 import CardFrame from "./CardFrame.jsx";
+import { audioManager } from "../utils/audioManager.js";
 
 // 統一盲包外觀（旋轉揀包一律相同外觀，保持盲包驚喜）
 const BLIND_PACK_STYLE = PACK_ASSETS[1];
@@ -1126,6 +1127,7 @@ function FlipRevealCard({
     if (!isActive || transitioningRef.current || !canGoNext) return;
     transitioningRef.current = true;
     const dir = direction === "right" ? "right" : "left";
+    audioManager.playCardSwipe(dir);
     const el = cardWrapRef.current;
     const nextEl = nextCardRef?.current;
     const prevEl = isBrowsing ? prevCardRef?.current || nextEl : nextEl;
@@ -1947,6 +1949,7 @@ export default function PackOpener({
 
     setSelectedSlot(slotIdx);
     setPhase("zooming");
+    audioManager.playPackSelect();
 
     for (let i = 0; i < PACK_COUNT; i += 1) {
       const slotEl = slotRefs.current[i];
@@ -2014,6 +2017,7 @@ export default function PackOpener({
       tearRafRef.current = 0;
     }
     setPhase("tearing");
+    audioManager.playPackTear();
     updateTearVisual(1, true);
     if (phaseTimerRef.current) clearTimeout(phaseTimerRef.current);
     phaseTimerRef.current = window.setTimeout(() => {
@@ -2356,6 +2360,7 @@ export default function PackOpener({
                   cardBackErr={Boolean(imgErrs.cardBack)}
                   onCardBackErr={() => handleAssetError("cardBack")}
                   onFlip={() => {
+                    audioManager.playCardReveal(card.rarity);
                     setFlippedIndices((prev) => ({
                       ...prev,
                       [idx]: true,
