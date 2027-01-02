@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   BookOpen,
   Check,
@@ -161,8 +162,19 @@ export default function App() {
   const [confirmedCheckin, setConfirmedCheckin] = useState(false);
   const [checkinMeta, setCheckinMeta] = useState({});
   const [pulseConfirm, setPulseConfirm] = useState(false);
+  const [flyingDot, setFlyingDot] = useState(null);
+  const [visualOverride, setVisualOverride] = useState(null);
+  const [rollingStreak, setRollingStreak] = useState(null);
   const iosFallbackCleanupRef = useRef(null);
   const pulseTimerRef = useRef(null);
+  const checkboxRef = useRef(null);
+  const dotRefs = useRef([]);
+  const flyingDotRef = useRef(null);
+  const dotBounceAnimRef = useRef(null);
+  const streakOldRef = useRef(null);
+  const streakNewRef = useRef(null);
+  const landingTimerRef = useRef(null);
+  const rollTimerRef = useRef(null);
   const [packResult, setPackResult] = useState(null); // { packSize, drawnCards, newFlags, key }
   const [revealRarity, setRevealRarity] = useState(null);
   const [lightboxCard, setLightboxCard] = useState(null);
@@ -177,9 +189,28 @@ export default function App() {
   const isCheckedInDone = Boolean(userState?.checkedInToday && !isDevTester);
   const isCheckedInUI = isCheckedInDone || confirmedCheckin;
 
+  function clearCheckinAnimations() {
+    if (landingTimerRef.current) {
+      clearTimeout(landingTimerRef.current);
+      landingTimerRef.current = null;
+    }
+    if (rollTimerRef.current) {
+      clearTimeout(rollTimerRef.current);
+      rollTimerRef.current = null;
+    }
+    if (dotBounceAnimRef.current) {
+      dotBounceAnimRef.current.cancel();
+      dotBounceAnimRef.current = null;
+    }
+    setFlyingDot(null);
+    setVisualOverride(null);
+    setRollingStreak(null);
+  }
+
   useEffect(() => {
     setCheckinMeta(activeWeiboId ? readCheckinMeta(activeWeiboId) : {});
     setPulseConfirm(false);
+    clearCheckinAnimations();
   }, [activeWeiboId]);
 
   async function performAuth(weibo_id, pin_code) {
@@ -288,8 +319,185 @@ export default function App() {
       if (pulseTimerRef.current) {
         clearTimeout(pulseTimerRef.current);
       }
+      if (landingTimerRef.current) {
+        clearTimeout(landingTimerRef.current);
+      }
+      if (rollTimerRef.current) {
+        clearTimeout(rollTimerRef.current);
+      }
+      if (dotBounceAnimRef.current) {
+        dotBounceAnimRef.current.cancel();
+      }
     };
   }, []);
+
+  // 飛行動點：沿向上微拱嘅二次貝茲曲線飛去目標綠燈圓點
+  useEffect(() => {
+    if (!flyingDot) return;
+    const el = flyingDotRef.current;
+    const { startX, startY, endX, endY, targetIdx, fromStreak, toStreak } =
+      flyingDot;
+
+    let settled = false;
+    let anim = null;
+
+    const finishLanding = () => {
+      if (settled) return;
+      settled = true;
+      if (landingTimerRef.current) {
+        clearTimeout(landingTimerRef.current);
+        landingTimerRef.current = null;
+      }
+
+      setFlyingDot(null);
+      setVisualOverride(null);
+
+      if (fromStreak !== toStreak) {
+        setRollingStreak({
+          from: fromStreak,
+          to: toStreak,
+          key: flyingDot.key,
+        });
+      }
+
+      const targetDot = dotRefs.current[targetIdx];
+      if (targetDot && typeof targetDot.animate === "function") {
+        if (dotBounceAnimRef.current) {
+          dotBounceAnimRef.current.cancel();
+        }
+        const isOverflow = toStreak > TOTAL_STREAK_DOTS;
+        dotBounceAnimRef.current = targetDot.animate(
+          [
+            {
+              transform: "scale(1)",
+              boxShadow: "0 0 6px rgba(52,211,153,0.75)",
+            },
+            {
+              transform: isOverflow ? "scale(1.5)" : "scale(1.4)",
+              boxShadow: isOverflow
+                ? "0 0 18px rgba(52,211,153,1), 0 0 8px rgba(167,243,208,0.95)"
+                : "0 0 14px rgba(52,211,153,0.95)",
+            },
+            {
+              transform: "scale(1.05)",
+              boxShadow: "0 0 6px rgba(52,211,153,0.75)",
+            },
+          ],
+          {
+            duration: 280,
+            easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+          }
+        );
+      }
+    };
+
+    if (el && typeof el.animate === "function") {
+      const steps = 11; // 12 個關鍵幀
+      const ctrlX = (startX + endX) / 2;
+      const ctrlY = Math.min(startY, endY) - 44;
+      const keyframes = [];
+
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const mt = 1 - t;
+        const x = mt * mt * startX + 2 * mt * t * ctrlX + t * t * endX;
+        const y = mt * mt * startY + 2 * mt * t * ctrlY + t * t * endY;
+        const scale =
+          i === 0 ? 1.25 : i === steps ? 0.85 : 1.05 - 0.1 * Math.abs(t - 0.5);
+        const opacity = i === 0 ? 0.92 : i === steps ? 0.9 : 1;
+        keyframes.push({
+          transform: `translate3d(${x}px, ${y}px, 0) scale(${scale})`,
+          opacity,
+        });
+      }
+
+      anim = el.animate(keyframes, {
+        duration: 480,
+        easing: "cubic-bezier(0.42, 0, 0.2, 1)",
+        fill: "forwards",
+      });
+      anim.onfinish = finishLanding;
+    }
+
+    // 後備清理計時器，避免動畫中斷或背景分頁節流導致殘留
+    landingTimerRef.current = setTimeout(finishLanding, 560);
+
+    return () => {
+      settled = true;
+      if (landingTimerRef.current) {
+        clearTimeout(landingTimerRef.current);
+        landingTimerRef.current = null;
+      }
+      if (anim) {
+        anim.onfinish = null;
+        anim.cancel();
+      }
+    };
+  }, [flyingDot]);
+
+  // 連續天數數字垂直捲動切換
+  useEffect(() => {
+    if (!rollingStreak) return;
+    const oldEl = streakOldRef.current;
+    const newEl = streakNewRef.current;
+
+    let done = false;
+    let oldAnim = null;
+    let newAnim = null;
+
+    const finishRoll = () => {
+      if (done) return;
+      done = true;
+      if (rollTimerRef.current) {
+        clearTimeout(rollTimerRef.current);
+        rollTimerRef.current = null;
+      }
+      setRollingStreak(null);
+    };
+
+    if (
+      oldEl &&
+      newEl &&
+      typeof oldEl.animate === "function" &&
+      typeof newEl.animate === "function"
+    ) {
+      const opts = {
+        duration: 300,
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+        fill: "forwards",
+      };
+      oldAnim = oldEl.animate(
+        [
+          { transform: "translate3d(0, 0%, 0)", opacity: 1 },
+          { transform: "translate3d(0, -100%, 0)", opacity: 0 },
+        ],
+        opts
+      );
+      newAnim = newEl.animate(
+        [
+          { transform: "translate3d(0, 100%, 0)", opacity: 0 },
+          { transform: "translate3d(0, 0%, 0)", opacity: 1 },
+        ],
+        opts
+      );
+      newAnim.onfinish = finishRoll;
+    }
+
+    rollTimerRef.current = setTimeout(finishRoll, 360);
+
+    return () => {
+      done = true;
+      if (rollTimerRef.current) {
+        clearTimeout(rollTimerRef.current);
+        rollTimerRef.current = null;
+      }
+      if (oldAnim) oldAnim.cancel();
+      if (newAnim) {
+        newAnim.onfinish = null;
+        newAnim.cancel();
+      }
+    };
+  }, [rollingStreak]);
 
   // 返嚟呼應：若今日未簽到且點擊過「前往超話」並離開超過 3 秒，輕柔高亮右側剔號框
   useEffect(() => {
@@ -350,7 +558,45 @@ export default function App() {
       checkinTime:
         prevLastDate === today && prev.checkinTime ? prev.checkinTime : nowTime,
     };
+
+    // 先同步讀取起點（剔號框）同終點（目標綠燈圓點）座標
+    const prevVisibleStreak =
+      prevLastDate === today || prevLastDate === yesterday ? prevStreak : 0;
+    const targetIdx =
+      nextStreak <= TOTAL_STREAK_DOTS ? nextStreak - 1 : TOTAL_STREAK_DOTS - 1;
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const startRect = checkboxRef.current?.getBoundingClientRect();
+    const endRect = dotRefs.current[targetIdx]?.getBoundingClientRect();
+    const hasValidCoords =
+      startRect &&
+      endRect &&
+      (startRect.width > 0 || startRect.height > 0) &&
+      (endRect.width > 0 || endRect.height > 0);
+
+    // 必須即時同步寫入 localStorage，絕不等動畫完結
     writeCheckinMeta(activeWeiboId, nextMeta);
+
+    if (!prefersReducedMotion && hasValidCoords) {
+      clearCheckinAnimations();
+      setVisualOverride({
+        streak: prevVisibleStreak,
+        filledDots: Math.min(prevVisibleStreak, TOTAL_STREAK_DOTS),
+      });
+      setFlyingDot({
+        key: Date.now(),
+        startX: startRect.left + startRect.width / 2,
+        startY: startRect.top + startRect.height / 2,
+        endX: endRect.left + endRect.width / 2,
+        endY: endRect.top + endRect.height / 2,
+        targetIdx,
+        fromStreak: prevVisibleStreak,
+        toStreak: nextStreak,
+      });
+    }
+
     setCheckinMeta(nextMeta);
     setPulseConfirm(false);
     setConfirmedCheckin(true);
@@ -452,6 +698,7 @@ export default function App() {
   }
 
   function handleLogout() {
+    clearCheckinAnimations();
     localStorage.removeItem(STORAGE_KEY);
     setAuth(null);
     setUserState(null);
@@ -603,7 +850,10 @@ export default function App() {
     typeof checkinMeta.lastDate === "string" ? checkinMeta.lastDate.trim() : "";
   const displayStreak =
     lastDateStr === todayStr || lastDateStr === yesterdayStr ? savedStreak : 0;
-  const filledDotsCount = Math.min(displayStreak, TOTAL_STREAK_DOTS);
+  const shownStreak = visualOverride ? visualOverride.streak : displayStreak;
+  const filledDotsCount = visualOverride
+    ? visualOverride.filledDots
+    : Math.min(displayStreak, TOTAL_STREAK_DOTS);
   const todayCheckinTime =
     lastDateStr === todayStr ? checkinMeta.checkinTime || "" : "";
 
@@ -773,8 +1023,39 @@ export default function App() {
           <div className="w-full rounded-2xl border border-white/15 bg-white/[0.07] p-3 shadow-[0_12px_32px_rgba(0,0,0,0.4)] backdrop-blur-2xl">
             <div className="mb-2.5 flex items-center justify-between gap-2 px-0.5">
               <div className="flex items-center gap-2">
-                <span className="whitespace-nowrap text-xs font-bold text-slate-100">
-                  連續 {displayStreak} 天
+                <span className="inline-flex items-center whitespace-nowrap text-xs font-bold text-slate-100">
+                  <span>連續</span>
+                  <span
+                    className="relative mx-1 inline-flex items-center justify-center overflow-hidden tabular-nums"
+                    style={{ height: "1.25em", lineHeight: "1.25em" }}
+                  >
+                    {rollingStreak ? (
+                      <>
+                        <span className="invisible" aria-hidden="true">
+                          {String(rollingStreak.to).length >=
+                          String(rollingStreak.from).length
+                            ? rollingStreak.to
+                            : rollingStreak.from}
+                        </span>
+                        <span
+                          ref={streakOldRef}
+                          aria-hidden="true"
+                          className="absolute inset-0 flex items-center justify-center"
+                        >
+                          {rollingStreak.from}
+                        </span>
+                        <span
+                          ref={streakNewRef}
+                          className="absolute inset-0 flex items-center justify-center"
+                        >
+                          {rollingStreak.to}
+                        </span>
+                      </>
+                    ) : (
+                      <span>{shownStreak}</span>
+                    )}
+                  </span>
+                  <span>天</span>
                 </span>
                 <div
                   className="flex items-center gap-1.5"
@@ -785,6 +1066,9 @@ export default function App() {
                     return (
                       <span
                         key={idx}
+                        ref={(node) => {
+                          dotRefs.current[idx] = node;
+                        }}
                         className={`h-2.5 w-2.5 rounded-full transition-all duration-300 ${
                           filled
                             ? "scale-105 border border-emerald-200/80 bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.75)]"
@@ -837,7 +1121,10 @@ export default function App() {
                       : "border-white/35 bg-white/10 text-white hover:border-pink-300/75 hover:bg-white/15"
                   }`}
                 >
-                  <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-md border border-white/60 bg-transparent text-transparent transition-all duration-200 sm:h-5 sm:w-5">
+                  <span
+                    ref={checkboxRef}
+                    className="flex h-4 w-4 shrink-0 items-center justify-center rounded-md border border-white/60 bg-transparent text-transparent transition-all duration-200 sm:h-5 sm:w-5"
+                  >
                     <Check className="h-3 w-3 scale-0 stroke-[3] transition-transform duration-200 sm:h-3.5 sm:w-3.5" />
                   </span>
                   我今天已簽到
@@ -998,6 +1285,21 @@ export default function App() {
         count={lightboxCard ? cardsMap[lightboxCard.id] || 0 : 0}
         onClose={() => setLightboxCard(null)}
       />
+
+      {/* 簽到飛行動點（Portal 到 document.body，避開外層 overflow / backdrop-blur 裁切） */}
+      {flyingDot && typeof document !== "undefined"
+        ? createPortal(
+            <span
+              ref={flyingDotRef}
+              aria-hidden="true"
+              className="pointer-events-none fixed left-0 top-0 z-[9999] -ml-[5px] -mt-[5px] h-2.5 w-2.5 rounded-full bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.95),0_0_4px_rgba(167,243,208,0.9)]"
+              style={{
+                transform: `translate3d(${flyingDot.startX}px, ${flyingDot.startY}px, 0) scale(1.25)`,
+              }}
+            />,
+            document.body
+          )
+        : null}
     </div>
   );
 }
