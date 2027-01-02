@@ -27,7 +27,7 @@ const IDLE_SHEEN_STYLE = {
   WebkitBackfaceVisibility: "hidden",
   willChange: "transform, opacity",
   background:
-    "radial-gradient(ellipse 42% 38% at 50% 50%, rgba(255,255,255,0.34) 0%, rgba(255,244,214,0.20) 26%, rgba(255,232,245,0.08) 48%, transparent 72%), radial-gradient(ellipse 36% 32% at 38% 42%, rgba(202,232,255,0.18) 0%, rgba(216,180,254,0.10) 40%, transparent 74%), radial-gradient(ellipse 38% 34% at 62% 58%, rgba(253,224,235,0.16) 0%, rgba(254,240,138,0.09) 42%, transparent 74%)",
+    "linear-gradient(128deg, transparent 12%, rgba(255,255,255,0.025) 26%, rgba(255,248,232,0.09) 38%, rgba(255,253,248,0.17) 46%, rgba(255,255,255,0.22) 50%, rgba(236,246,255,0.17) 55%, rgba(218,238,255,0.08) 64%, rgba(255,224,242,0.02) 76%, transparent 88%), linear-gradient(164deg, transparent 6%, rgba(254,232,195,0.07) 28%, rgba(255,255,255,0.015) 50%, rgba(196,228,255,0.075) 72%, transparent 94%), linear-gradient(106deg, transparent 24%, rgba(255,246,226,0.05) 41%, rgba(255,255,255,0.085) 49%, rgba(220,238,255,0.03) 59%, transparent 75%)",
 };
 
 // 按實際圖片 URL 記住已讀出嘅真實比例，避免 pop out 首幀閃成直版

@@ -51,7 +51,7 @@
   }
 }
 
-/* 與 cardIdleTilt (5.2s) 同步嘅柔和珍珠漫射反光（正弦曲線 Bezier，經過中間唔會煞停） */
+/* 與 cardIdleTilt (5.2s) 同步嘅柔和寬面珍珠反光滑動（正弦 Bezier，經過中間順滑唔煞停） */
 @keyframes ssrPearlAmbient {
   0% {
     transform: translate3d(0%, 0%, 0);
@@ -59,7 +59,7 @@
   }
 
   25% {
-    transform: translate3d(-16%, -8%, 0);
+    transform: translate3d(-24%, -2.5%, 0);
     animation-timing-function: cubic-bezier(0.36, 0, 0.64, 0.43);
   }
 
@@ -69,7 +69,7 @@
   }
 
   75% {
-    transform: translate3d(16%, 8%, 0);
+    transform: translate3d(24%, 2.5%, 0);
     animation-timing-function: cubic-bezier(0.36, 0, 0.64, 0.43);
   }
 
@@ -78,22 +78,20 @@
   }
 }
 
-/* 翻開 SSR 時嘅柔和漫射光暈（取代舊版打斜白條 skewX） */
+/* 翻開 SSR 時嘅柔和全版光面掃過（唔再係圓點，亦唔係硬邊斜條） */
 @keyframes ssrSpecularSlash {
   0% {
     opacity: 0;
-    transform: translate3d(-16%, -10%, 0) scale(0.92);
-    animation-timing-function: ease-out;
+    transform: translate3d(-24%, 0, 0);
   }
 
-  35% {
-    opacity: 0.88;
-    animation-timing-function: ease-in-out;
+  32% {
+    opacity: 0.9;
   }
 
   100% {
     opacity: 0;
-    transform: translate3d(16%, 10%, 0) scale(1.06);
+    transform: translate3d(24%, 0, 0);
   }
 }
 
@@ -549,37 +547,57 @@
 
 .ssr-pearl-sheen {
   background:
-    radial-gradient(ellipse 42% 38% at var(--foil-x, 42%) var(--foil-y, 38%),
-      rgba(255, 255, 255, 0.34) 0%,
-      rgba(255, 244, 214, 0.18) 26%,
-      rgba(255, 232, 245, 0.08) 48%,
-      transparent 74%),
-    radial-gradient(ellipse 36% 32% at 62% 58%,
-      rgba(214, 240, 255, 0.14) 0%,
-      rgba(252, 210, 236, 0.08) 44%,
-      transparent 76%);
+    linear-gradient(128deg,
+      transparent 12%,
+      rgba(255, 255, 255, 0.025) 26%,
+      rgba(255, 248, 232, 0.09) 38%,
+      rgba(255, 253, 248, 0.17) 46%,
+      rgba(255, 255, 255, 0.22) 50%,
+      rgba(236, 246, 255, 0.17) 55%,
+      rgba(218, 238, 255, 0.08) 64%,
+      rgba(255, 224, 242, 0.02) 76%,
+      transparent 88%),
+    linear-gradient(164deg,
+      transparent 6%,
+      rgba(254, 232, 195, 0.07) 28%,
+      rgba(255, 255, 255, 0.015) 50%,
+      rgba(196, 228, 255, 0.075) 72%,
+      transparent 94%);
   opacity: var(--foil-op, 0.5);
   z-index: 2;
   pointer-events: none;
   transition: opacity 260ms ease;
 }
 
-/* 自動珍珠漫射反光：三層大面積柔光漂移，無硬邊斜條、純 transform 60fps */
+/* 自動寬面珍珠反光：三層不同角度柔化 linear-gradient，無硬邊斜條、無圓斑、純 transform 60fps */
 .ssr-pearl-ambient {
-  inset: -45%;
+  top: -28%;
+  bottom: -28%;
+  left: -70%;
+  right: auto;
+  width: 240%;
   background:
-    radial-gradient(ellipse 38% 34% at 48% 46%,
-      rgba(255, 255, 255, 0.36) 0%,
-      rgba(255, 244, 214, 0.2) 28%,
-      rgba(255, 232, 245, 0.08) 50%,
-      transparent 74%),
-    radial-gradient(ellipse 34% 30% at 34% 38%,
-      rgba(196, 230, 255, 0.2) 0%,
-      rgba(216, 180, 254, 0.1) 42%,
-      transparent 76%),
-    radial-gradient(ellipse 36% 32% at 64% 58%,
-      rgba(253, 216, 234, 0.18) 0%,
-      rgba(254, 240, 138, 0.09) 44%,
+    linear-gradient(130deg,
+      transparent 12%,
+      rgba(255, 255, 255, 0.02) 26%,
+      rgba(255, 248, 232, 0.08) 38%,
+      rgba(255, 253, 248, 0.16) 46%,
+      rgba(255, 255, 255, 0.21) 50%,
+      rgba(236, 246, 255, 0.16) 55%,
+      rgba(218, 238, 255, 0.07) 64%,
+      rgba(255, 224, 242, 0.02) 76%,
+      transparent 88%),
+    linear-gradient(166deg,
+      transparent 5%,
+      rgba(254, 232, 195, 0.065) 26%,
+      rgba(255, 255, 255, 0.015) 50%,
+      rgba(196, 228, 255, 0.075) 74%,
+      transparent 95%),
+    linear-gradient(108deg,
+      transparent 22%,
+      rgba(255, 246, 226, 0.045) 40%,
+      rgba(255, 255, 255, 0.08) 49%,
+      rgba(220, 238, 255, 0.03) 59%,
       transparent 76%);
   z-index: 2;
   pointer-events: none;
@@ -592,19 +610,25 @@
 .ssr-reveal-flash::after {
   content: "";
   position: absolute;
-  inset: -35%;
+  top: -20%;
+  bottom: -20%;
+  left: -60%;
+  width: 220%;
   z-index: 4;
   pointer-events: none;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   will-change: transform, opacity;
   background:
-    radial-gradient(ellipse 46% 42% at 50% 50%,
-      rgba(255, 255, 255, 0.54) 0%,
-      rgba(255, 246, 220, 0.26) 30%,
-      rgba(220, 240, 255, 0.12) 56%,
-      transparent 78%);
-  animation: ssrSpecularSlash 0.85s linear 0.38s both;
+    linear-gradient(126deg,
+      transparent 16%,
+      rgba(255, 248, 232, 0.05) 30%,
+      rgba(255, 255, 255, 0.19) 42%,
+      rgba(255, 255, 255, 0.3) 50%,
+      rgba(220, 240, 255, 0.18) 58%,
+      rgba(252, 214, 238, 0.05) 70%,
+      transparent 84%);
+  animation: ssrSpecularSlash 0.92s cubic-bezier(0.22, 1, 0.36, 1) 0.38s both;
 }
 
 /* 支援 --idle-delay，等翻卡旋轉完成先開始微微晃動，避免雙重 3D 動畫互搶 GPU */
