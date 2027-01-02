@@ -23,8 +23,11 @@ const IDLE_SHEEN_STYLE = {
   zIndex: 2,
   opacity: 0,
   transform: IDLE_SHEEN_TRANSFORM,
+  backfaceVisibility: "hidden",
+  WebkitBackfaceVisibility: "hidden",
+  willChange: "transform, opacity",
   background:
-    "radial-gradient(circle at 50% 50%, rgba(255,255,255,0.38) 0%, rgba(255,242,208,0.2) 16%, rgba(246,216,238,0.12) 28%, rgba(202,232,255,0.12) 40%, transparent 56%), linear-gradient(124deg, transparent 38%, rgba(255,244,214,0.1) 45%, rgba(255,255,255,0.22) 50%, rgba(212,238,255,0.12) 55%, transparent 62%)",
+    "radial-gradient(ellipse 42% 38% at 50% 50%, rgba(255,255,255,0.34) 0%, rgba(255,244,214,0.20) 26%, rgba(255,232,245,0.08) 48%, transparent 72%), radial-gradient(ellipse 36% 32% at 38% 42%, rgba(202,232,255,0.18) 0%, rgba(216,180,254,0.10) 40%, transparent 74%), radial-gradient(ellipse 38% 34% at 62% 58%, rgba(253,224,235,0.16) 0%, rgba(254,240,138,0.09) 42%, transparent 74%)",
 };
 
 // 按實際圖片 URL 記住已讀出嘅真實比例，避免 pop out 首幀閃成直版
@@ -147,6 +150,9 @@ export default function CardFrame({
 
     if (!activeRef.current && !instant) return;
     activeRef.current = false;
+    pointerRef.current.rect = null;
+    pointerRef.current.curX = 0.5;
+    pointerRef.current.curY = 0.5;
 
     if (root) {
       if (instant) {
@@ -161,9 +167,6 @@ export default function CardFrame({
             rootRef.current.style.transform = "";
             rootRef.current.style.willChange = "";
           }
-          if (sheenRef.current && !activeRef.current) {
-            sheenRef.current.style.willChange = "";
-          }
           clearTimerRef.current = 0;
         }, 440);
       }
@@ -175,9 +178,6 @@ export default function CardFrame({
         : `transform 420ms ${RESET_EASE}, opacity 320ms ease`;
       sheen.style.transform = IDLE_SHEEN_TRANSFORM;
       sheen.style.opacity = "0";
-      if (instant) {
-        sheen.style.willChange = "";
-      }
     }
 
     if (ambient) {
@@ -201,53 +201,92 @@ export default function CardFrame({
   function applyPointerFrame() {
     rafRef.current = 0;
     const root = rootRef.current;
-    if (!root || !enableTilt) return;
-    const rect = root.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
+    if (!root || !enableTilt || !activeRef.current) return;
 
-    const { x, y, isTouch } = pointerRef.current;
+    const p = pointerRef.current;
+    const scrollX = window.scrollX;
+    const scrollY = window.scrollY;
+    if (!p.rect || p.scrollX !== scrollX || p.scrollY !== scrollY) {
+      const nextRect = root.getBoundingClientRect();
+      if (!nextRect.width || !nextRect.height) return;
+      p.rect = nextRect;
+      p.scrollX = scrollX;
+      p.scrollY = scrollY;
+    }
+
+    const { x, y, isTouch, rect } = p;
     const px = Math.min(1, Math.max(0, (x - rect.left) / rect.width));
     const py = Math.min(1, Math.max(0, (y - rect.top) / rect.height));
-    const rx = (-(py - 0.5) * 7.5).toFixed(2);
-    const ry = ((px - 0.5) * 7.5).toFixed(2);
+    const prevX = typeof p.curX === "number" ? p.curX : 0.5;
+    const prevY = typeof p.curY === "number" ? p.curY : 0.5;
+    const ease = isTouch ? 0.38 : 0.2;
+    const dx = px - prevX;
+    const dy = py - prevY;
+    const settled = Math.abs(dx) < 0.002 && Math.abs(dy) < 0.002;
+    const curX = settled ? px : prevX + dx * ease;
+    const curY = settled ? py : prevY + dy * ease;
+    p.curX = curX;
+    p.curY = curY;
 
-    root.style.willChange = "transform";
-    root.style.transition = isTouch
-      ? "transform 45ms linear"
-      : "transform 110ms ease-out";
+    const rx = (-(curY - 0.5) * 7.5).toFixed(2);
+    const ry = ((curX - 0.5) * 7.5).toFixed(2);
+
     root.style.transform = `perspective(1400px) rotateX(${rx}deg) rotateY(${ry}deg)`;
 
     if (showSSRFoil) {
       const sheen = sheenRef.current;
       if (sheen) {
-        const tx = (((px - 0.5) / 2.2) * 100).toFixed(2);
-        const ty = (((py - 0.5) / 2.2) * 100).toFixed(2);
-        sheen.style.willChange = "transform, opacity";
-        sheen.style.transition = isTouch
-          ? "transform 32ms linear, opacity 180ms ease"
-          : "transform 90ms ease-out, opacity 220ms ease";
+        const tx = (((curX - 0.5) / 2.2) * 100).toFixed(2);
+        const ty = (((curY - 0.5) / 2.2) * 100).toFixed(2);
         sheen.style.transform = `translate3d(${tx}%, ${ty}%, 0)`;
-        sheen.style.opacity = isTouch ? "0.92" : "0.88";
       }
-      const ambient = ambientRef.current;
-      if (ambient) {
-        ambient.style.opacity = "0";
-      }
+    }
+
+    if (!settled) {
+      rafRef.current = window.requestAnimationFrame(applyPointerFrame);
     }
   }
 
   function queuePointer(e) {
     if (!enableTilt) return;
+    const wasActive = activeRef.current;
+    const isTouch = e.pointerType === "touch";
     if (clearTimerRef.current) {
       clearTimeout(clearTimerRef.current);
       clearTimerRef.current = 0;
     }
-    activeRef.current = true;
-    pointerRef.current = {
-      x: e.clientX,
-      y: e.clientY,
-      isTouch: e.pointerType === "touch",
-    };
+
+    const p = pointerRef.current;
+    p.x = e.clientX;
+    p.y = e.clientY;
+    p.isTouch = isTouch;
+
+    if (!wasActive) {
+      activeRef.current = true;
+      p.curX = typeof p.curX === "number" ? p.curX : 0.5;
+      p.curY = typeof p.curY === "number" ? p.curY : 0.5;
+      const root = rootRef.current;
+      if (root) {
+        const rect = root.getBoundingClientRect();
+        p.rect = rect.width && rect.height ? rect : null;
+        p.scrollX = window.scrollX;
+        p.scrollY = window.scrollY;
+        root.style.willChange = "transform";
+        root.style.transition = "none";
+      }
+      if (showSSRFoil) {
+        const sheen = sheenRef.current;
+        if (sheen) {
+          sheen.style.transition = "opacity 240ms ease";
+          sheen.style.opacity = isTouch ? "0.9" : "0.86";
+        }
+        const ambient = ambientRef.current;
+        if (ambient) {
+          ambient.style.opacity = "0";
+        }
+      }
+    }
+
     if (!rafRef.current) {
       rafRef.current = window.requestAnimationFrame(applyPointerFrame);
     }
@@ -270,11 +309,13 @@ export default function CardFrame({
   }
 
   function handleImageError() {
-    if (imgSrc !== fallback && fallback) {
-      setSourceState({ primary, imgSrc: fallback, imgError: false });
-    } else {
-      setSourceState({ primary, imgSrc, imgError: true });
-    }
+    setSourceState((prev) => {
+      const currentSrc = prev.primary === primary ? prev.imgSrc : primary;
+      if (fallback && currentSrc !== fallback) {
+        return { primary, imgSrc: fallback, imgError: false };
+      }
+      return { primary, imgSrc: currentSrc, imgError: true };
+    });
   }
 
   return (

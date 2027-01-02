@@ -51,66 +51,76 @@
   }
 }
 
-/* 與 cardIdleTilt (5.2s) 同步嘅自然鏡面反光掃動（純 GPU transform + opacity） */
+/* 與 cardIdleTilt (5.2s) 同步嘅柔和珍珠漫射反光（正弦曲線 Bezier，經過中間唔會煞停） */
 @keyframes ssrPearlAmbient {
-
-  0%,
-  100% {
-    opacity: 0.3;
-    transform: translate3d(-36%, 0, 0);
+  0% {
+    transform: translate3d(0%, 0%, 0);
+    animation-timing-function: cubic-bezier(0.36, 0.57, 0.64, 1);
   }
 
   25% {
-    opacity: 0.94;
-    transform: translate3d(0%, 0, 0);
+    transform: translate3d(-16%, -8%, 0);
+    animation-timing-function: cubic-bezier(0.36, 0, 0.64, 0.43);
   }
 
   50% {
-    opacity: 0.3;
-    transform: translate3d(36%, 0, 0);
+    transform: translate3d(0%, 0%, 0);
+    animation-timing-function: cubic-bezier(0.36, 0.57, 0.64, 1);
   }
 
   75% {
-    opacity: 0.94;
-    transform: translate3d(0%, 0, 0);
+    transform: translate3d(16%, 8%, 0);
+    animation-timing-function: cubic-bezier(0.36, 0, 0.64, 0.43);
+  }
+
+  100% {
+    transform: translate3d(0%, 0%, 0);
   }
 }
 
+/* 翻開 SSR 時嘅柔和漫射光暈（取代舊版打斜白條 skewX） */
 @keyframes ssrSpecularSlash {
   0% {
     opacity: 0;
-    transform: translate3d(-140%, 0, 0) skewX(-22deg);
+    transform: translate3d(-16%, -10%, 0) scale(0.92);
+    animation-timing-function: ease-out;
   }
 
-  16% {
-    opacity: 1;
-  }
-
-  72% {
-    opacity: 0.9;
+  35% {
+    opacity: 0.88;
+    animation-timing-function: ease-in-out;
   }
 
   100% {
     opacity: 0;
-    transform: translate3d(250%, 0, 0) skewX(-22deg);
+    transform: translate3d(16%, 10%, 0) scale(1.06);
   }
 }
 
-/* 移除重複 perspective()，並由 0deg 起步避免翻牌落地瞬跳 */
+/* 移除重複 perspective()，並用正弦曲線 Bezier 令經過 0deg 中間位順滑唔卡 */
 @keyframes cardIdleTilt {
-
-  0%,
-  50%,
-  100% {
+  0% {
     transform: rotateX(0deg) rotateY(0deg);
+    animation-timing-function: cubic-bezier(0.36, 0.57, 0.64, 1);
   }
 
   25% {
     transform: rotateX(0.8deg) rotateY(-2.4deg);
+    animation-timing-function: cubic-bezier(0.36, 0, 0.64, 0.43);
+  }
+
+  50% {
+    transform: rotateX(0deg) rotateY(0deg);
+    animation-timing-function: cubic-bezier(0.36, 0.57, 0.64, 1);
   }
 
   75% {
     transform: rotateX(-0.8deg) rotateY(2.4deg);
+    animation-timing-function: cubic-bezier(0.36, 0, 0.64, 0.43);
+  }
+
+  100% {
+    transform: rotateX(0deg) rotateY(0deg);
   }
 }
 
@@ -539,68 +549,69 @@
 
 .ssr-pearl-sheen {
   background:
-    radial-gradient(circle at var(--foil-x, 38%) var(--foil-y, 30%),
-      rgba(255, 255, 255, 0.36) 0%,
-      rgba(255, 240, 200, 0.18) 22%,
-      rgba(244, 212, 236, 0.14) 42%,
-      rgba(198, 230, 255, 0.14) 58%,
-      transparent 76%),
-    linear-gradient(132deg,
-      transparent 10%,
-      rgba(255, 245, 218, 0.1) 30%,
-      rgba(255, 255, 255, 0.18) 48%,
-      rgba(218, 236, 255, 0.12) 64%,
-      rgba(255, 218, 238, 0.1) 76%,
-      transparent 90%);
+    radial-gradient(ellipse 42% 38% at var(--foil-x, 42%) var(--foil-y, 38%),
+      rgba(255, 255, 255, 0.34) 0%,
+      rgba(255, 244, 214, 0.18) 26%,
+      rgba(255, 232, 245, 0.08) 48%,
+      transparent 74%),
+    radial-gradient(ellipse 36% 32% at 62% 58%,
+      rgba(214, 240, 255, 0.14) 0%,
+      rgba(252, 210, 236, 0.08) 44%,
+      transparent 76%);
   opacity: var(--foil-op, 0.5);
   z-index: 2;
   pointer-events: none;
   transition: opacity 260ms ease;
 }
 
-/* 自動鏡面反光帶：提升透明度與闊度，手機冇滑鼠 hover 亦清晰自然 */
+/* 自動珍珠漫射反光：三層大面積柔光漂移，無硬邊斜條、純 transform 60fps */
 .ssr-pearl-ambient {
-  top: -12%;
-  bottom: -12%;
-  left: -40%;
-  right: auto;
-  width: 180%;
-  background: linear-gradient(114deg,
-      transparent 18%,
-      rgba(255, 238, 196, 0.14) 30%,
-      rgba(255, 255, 255, 0.32) 43%,
-      rgba(255, 255, 255, 0.5) 50%,
-      rgba(214, 240, 255, 0.28) 57%,
-      rgba(252, 210, 236, 0.16) 66%,
-      transparent 80%);
+  inset: -45%;
+  background:
+    radial-gradient(ellipse 38% 34% at 48% 46%,
+      rgba(255, 255, 255, 0.36) 0%,
+      rgba(255, 244, 214, 0.2) 28%,
+      rgba(255, 232, 245, 0.08) 50%,
+      transparent 74%),
+    radial-gradient(ellipse 34% 30% at 34% 38%,
+      rgba(196, 230, 255, 0.2) 0%,
+      rgba(216, 180, 254, 0.1) 42%,
+      transparent 76%),
+    radial-gradient(ellipse 36% 32% at 64% 58%,
+      rgba(253, 216, 234, 0.18) 0%,
+      rgba(254, 240, 138, 0.09) 44%,
+      transparent 76%);
   z-index: 2;
   pointer-events: none;
-  will-change: transform, opacity;
-  animation: ssrPearlAmbient 5.2s ease-in-out infinite;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  will-change: transform;
+  animation: ssrPearlAmbient 5.2s linear infinite;
 }
 
 .ssr-reveal-flash::after {
   content: "";
   position: absolute;
-  top: -15%;
-  bottom: -15%;
-  left: 0;
-  width: 56%;
+  inset: -35%;
   z-index: 4;
   pointer-events: none;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
   will-change: transform, opacity;
-  background: linear-gradient(90deg,
-      transparent 0%,
-      rgba(255, 248, 225, 0.18) 24%,
-      rgba(255, 255, 255, 0.68) 50%,
-      rgba(225, 242, 255, 0.24) 76%,
-      transparent 100%);
-  animation: ssrSpecularSlash 0.78s cubic-bezier(0.22, 1, 0.36, 1) 0.36s both;
+  background:
+    radial-gradient(ellipse 46% 42% at 50% 50%,
+      rgba(255, 255, 255, 0.54) 0%,
+      rgba(255, 246, 220, 0.26) 30%,
+      rgba(220, 240, 255, 0.12) 56%,
+      transparent 78%);
+  animation: ssrSpecularSlash 0.85s linear 0.38s both;
 }
 
 /* 支援 --idle-delay，等翻卡旋轉完成先開始微微晃動，避免雙重 3D 動畫互搶 GPU */
 .card-idle-tilt {
-  animation: cardIdleTilt 5.2s ease-in-out var(--idle-delay, 0s) infinite;
+  animation: cardIdleTilt 5.2s linear var(--idle-delay, 0s) infinite;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
   will-change: transform;
 }
 
